@@ -21,9 +21,8 @@ import com.example.sharedexpenses.ui.components.AppScreen
 import com.example.sharedexpenses.ui.components.InfoCard
 import com.example.sharedexpenses.ui.components.NavRow
 import com.example.sharedexpenses.ui.components.SectionLabel
-import com.example.sharedexpenses.ui.components.ValueRow
-import com.example.sharedexpenses.ui.components.syncStatusColor
-import com.example.sharedexpenses.ui.components.syncStatusText
+import com.example.sharedexpenses.ui.components.ListRowCard
+import com.example.sharedexpenses.ui.components.SyncStatusLabel
 import com.example.sharedexpenses.ui.formatDkk
 import com.example.sharedexpenses.ui.formatTime
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,25 +51,25 @@ fun ActivityScreen(
     AppScreen(title = stringResource(R.string.activity)) {
         if (notSynced.isNotEmpty()) {
             SectionLabel(stringResource(R.string.waiting_to_sync))
+            // NF04: every unsent request with its status (icon + word).
             notSynced.forEach { request ->
-                Text(
-                    stringResource(R.string.request_status, request.label, syncStatusText(request.status)),
-                    color = syncStatusColor(request.status),
-                )
+                ListRowCard(title = request.label, subtitle = null, onClick = null) { SyncStatusLabel(request.status) }
             }
         }
         SectionLabel(stringResource(R.string.recent_activity))
-        if (activity.isEmpty()) Text(stringResource(R.string.no_activity))
+        if (activity.isEmpty()) Text(stringResource(R.string.no_activity), color = MaterialTheme.colorScheme.onSurfaceVariant)
         activity.forEach { item ->
             if (item.kind == ActivityKind.SYNC_COMPLETE) {
                 InfoCard(title = stringResource(R.string.sync_complete)) {
                     Text(stringResource(R.string.sync_complete_body, item.title, formatTime(item.createdAt)))
                 }
             } else {
-                ValueRow(
-                    label = activityText(item),
-                    value = if (item.amountOre > 0) formatDkk(item.amountOre) else "",
-                    sub = stringResource(R.string.group_and_time, item.groupName, formatTime(item.createdAt)),
+                // Amounts here are what something cost, not my balance, so they stay neutral.
+                ListRowCard(
+                    title = activityText(item),
+                    subtitle = stringResource(R.string.group_and_time, item.groupName, formatTime(item.createdAt)),
+                    onClick = null,
+                    amount = if (item.amountOre > 0) formatDkk(item.amountOre) else null,
                 )
             }
         }

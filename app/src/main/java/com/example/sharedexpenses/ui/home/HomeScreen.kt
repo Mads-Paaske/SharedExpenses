@@ -16,14 +16,15 @@ import com.example.sharedexpenses.data.repository.GroupRepository
 import com.example.sharedexpenses.data.repository.SyncRepository
 import com.example.sharedexpenses.data.repository.UserRepository
 import com.example.sharedexpenses.domain.GroupSummary
+import com.example.sharedexpenses.domain.balanceStateOf
 import com.example.sharedexpenses.ui.AppViewModelProvider
 import com.example.sharedexpenses.ui.components.AppScreen
-import com.example.sharedexpenses.ui.components.InfoCard
+import com.example.sharedexpenses.ui.components.BalanceCard
+import com.example.sharedexpenses.ui.components.BalanceText
+import com.example.sharedexpenses.ui.components.ListRowCard
 import com.example.sharedexpenses.ui.components.PrimaryButton
-import com.example.sharedexpenses.ui.components.SecondaryButton
 import com.example.sharedexpenses.ui.components.SectionLabel
 import com.example.sharedexpenses.ui.components.SyncBanner
-import com.example.sharedexpenses.ui.formatDkk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -65,30 +66,24 @@ fun HomeScreen(
         title = stringResource(R.string.my_groups),
         bottomButton = { PrimaryButton(stringResource(R.string.create_group_button), onCreateGroup) },
     ) {
-        InfoCard(title = stringResource(R.string.across_groups)) { Text(balanceText(total)) }
+        // The balance card comes first, as in the lo-fi; its colour follows the total.
+        BalanceCard(title = stringResource(R.string.across_groups), state = balanceStateOf(total)) {
+            BalanceText(total)
+        }
         SyncBanner(online = online, requests = requests, onRetry = homeViewModel::retryNow)
         SectionLabel(stringResource(R.string.your_groups))
         if (groups.isEmpty()) {
             Text(stringResource(R.string.no_groups), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         groups.forEach { group ->
-            SecondaryButton(
-                text = stringResource(
-                    R.string.group_row,
-                    group.name,
-                    pluralStringResource(R.plurals.members_count, group.memberCount, group.memberCount),
-                ),
+            // One tappable row per group: name, member count, and my balance in that group.
+            ListRowCard(
+                title = group.name,
+                subtitle = pluralStringResource(R.plurals.members_count, group.memberCount, group.memberCount),
                 onClick = { onGroupClick(group.id) },
-            )
-            Text(balanceText(group.myBalanceOre), color = MaterialTheme.colorScheme.secondary)
+            ) {
+                BalanceText(group.myBalanceOre, style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
-}
-
-/** "You are owed 120 DKK" / "You owe 20 DKK" / "You are settled up". */
-@Composable
-fun balanceText(balanceOre: Long): String = when {
-    balanceOre > 0 -> stringResource(R.string.you_are_owed, formatDkk(balanceOre))
-    balanceOre < 0 -> stringResource(R.string.you_owe, formatDkk(balanceOre))
-    else -> stringResource(R.string.settled_up)
 }

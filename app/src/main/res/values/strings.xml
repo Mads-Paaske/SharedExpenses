@@ -4,7 +4,6 @@
     <!-- Common -->
     <string name="back">Back</string>
     <string name="done">Done</string>
-    <string name="nav_row">%1$s ›</string>
     <string name="title_amount">%1$s · %2$s</string>
     <string name="save_changes">Save changes</string>
     <string name="you_are_owed">You are owed %1$s</string>
@@ -56,8 +55,7 @@
     <string name="my_groups">My groups</string>
     <string name="across_groups">Across your groups</string>
     <string name="your_groups">Your groups</string>
-    <string name="no_groups">You are not in any groups yet.</string>
-    <string name="group_row">%1$s · %2$s</string>
+    <string name="no_groups">No groups yet. Create one to start sharing costs.</string>
     <string name="create_group_button">+ Create group</string>
 
     <!-- Sync feedback (NF03, NF04) -->
@@ -86,33 +84,36 @@
     <string name="find_people">Find people</string>
     <string name="search_name_email">Search name or email</string>
     <string name="selected_members">Selected members</string>
+    <string name="no_people_found">No one matches that name or email.</string>
     <string name="save_members">Save members</string>
     <string name="remove_member_note">Removing a member keeps their existing expenses in the history.</string>
 
     <!-- Group overview (lo-fi 06) -->
     <string name="your_balance">Your balance</string>
     <string name="expenses">Expenses</string>
-    <string name="balances_row">Balances · %1$s</string>
+    <string name="balances">Balances</string>
     <string name="group_settings">Group settings</string>
     <string name="recent_expenses">Recent expenses</string>
     <string name="add_expense_button">+ Add expense</string>
-    <string name="expense_sub">%1$s paid · split between %2$s · %3$s</string>
+    <!-- List row subtitle, lo-fi 06: "Alex paid · 3 people" -->
+    <string name="expense_row_sub">%1$s paid · %2$s</string>
+    <string name="payment_row_sub">Payment</string>
 
     <!-- Expenses & history (lo-fi 08) -->
     <string name="expenses_history">Expenses &amp; history</string>
     <string name="all_activity_in">%1$s · All activity</string>
-    <string name="no_expenses">No expenses yet.</string>
+    <string name="no_expenses">No expenses yet. Add the first one with the button below.</string>
 
     <!-- Add expense flow (lo-fi 09, 10, 20, 21) -->
     <string name="add_expense">Add expense</string>
-    <string name="paid_by">Paid by: %1$s ▾</string>
-    <string name="split_all">Split: All %1$d members ▾</string>
-    <string name="split_selected">Split: %1$d selected ▾</string>
+    <string name="paid_by">Paid by: %1$s</string>
+    <string name="split_all">Split: All %1$d members</string>
+    <string name="split_selected">Split: %1$d selected</string>
     <string name="attach_receipt_optional">+ Attach receipt (optional)</string>
-    <string name="receipt_attached">Receipt attached ✓</string>
+    <string name="receipt_attached">Receipt attached · View or remove</string>
     <string name="equal_share">Equal share: %1$s per person</string>
     <string name="save_expense">Save expense</string>
-    <string name="error_expense_form">Enter a name, a valid amount and at least one participant.</string>
+    <string name="error_expense_form">Enter a name, an amount above 0 (for example 150,50) and at least one participant.</string>
     <string name="choose_payer">Choose payer</string>
     <string name="who_paid">Who paid for %1$s?</string>
     <string name="this_expense">this expense</string>
@@ -177,7 +178,7 @@
     <string name="payment_label">%1$s paid %2$s</string>
     <string name="payment_sub">Payment · %1$s</string>
     <string name="payment_activity">Payment activity</string>
-    <string name="no_payments">No payments yet.</string>
+    <string name="no_payments">No payments recorded yet.</string>
     <string name="mark_paid">Mark as paid</string>
     <string name="mark_received">Mark as received</string>
     <string name="record_payment">Record payment</string>
@@ -201,7 +202,12 @@
     </plurals>
     <string name="suggested_settlements">Suggested settlements</string>
     <string name="everyone_settled">Everyone is settled up.</string>
-    <string name="owes_you_remind">%1$s owes you %2$s · Remind</string>
+    <string name="owes_you">%1$s owes you %2$s</string>
+    <string name="remind">Remind</string>
+    <!-- Spoken by TalkBack, so each button says which settlement it belongs to -->
+    <string name="remind_cd">Remind %1$s about %2$s</string>
+    <string name="mark_received_cd">Mark %2$s from %1$s as received</string>
+    <string name="mark_paid_cd">Mark %2$s to %1$s as paid</string>
     <string name="you_owe_person">You owe %1$s %2$s</string>
     <string name="person_owes_person">%1$s owes %2$s %3$s</string>
     <string name="how_calculated">How this is calculated</string>
@@ -228,8 +234,7 @@
     <string name="activity">Activity</string>
     <string name="recent_activity">Recent activity</string>
     <string name="waiting_to_sync">Waiting to sync</string>
-    <string name="request_status">%1$s · %2$s</string>
-    <string name="no_activity">No activity yet.</string>
+    <string name="no_activity">No activity yet. Changes in your groups show up here.</string>
     <string name="sync_complete">Sync complete</string>
     <string name="sync_complete_body">Your previously failed change was saved: %1$s · %2$s</string>
     <string name="group_and_time">%1$s · %2$s</string>

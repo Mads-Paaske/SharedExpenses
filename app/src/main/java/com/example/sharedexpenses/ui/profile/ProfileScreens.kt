@@ -1,15 +1,15 @@
 package com.example.sharedexpenses.ui.profile
 
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.ViewModel
@@ -27,6 +27,7 @@ import com.example.sharedexpenses.ui.components.FormField
 import com.example.sharedexpenses.ui.components.InfoCard
 import com.example.sharedexpenses.ui.components.NavRow
 import com.example.sharedexpenses.ui.components.PrimaryButton
+import com.example.sharedexpenses.ui.components.RadioRow
 import com.example.sharedexpenses.ui.components.SecondaryButton
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -124,15 +125,16 @@ fun NotificationSettingsScreen(
         bottomButton = { PrimaryButton(stringResource(R.string.done), onBack) },
     ) {
         Text(stringResource(R.string.choose_activity))
-        NotificationLevel.entries.forEach { option ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = level == option, onClick = { profileViewModel.setNotificationLevel(option) })
-                Text(
-                    when (option) {
+        Column(Modifier.selectableGroup()) {
+            NotificationLevel.entries.forEach { option ->
+                RadioRow(
+                    text = when (option) {
                         NotificationLevel.ALL -> stringResource(R.string.notif_all)
                         NotificationLevel.MENTIONS -> stringResource(R.string.notif_mentions)
                         NotificationLevel.OFF -> stringResource(R.string.notif_off)
-                    }
+                    },
+                    selected = level == option,
+                    onClick = { profileViewModel.setNotificationLevel(option) },
                 )
             }
         }
