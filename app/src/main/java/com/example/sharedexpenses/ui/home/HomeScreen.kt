@@ -18,12 +18,12 @@ import com.example.sharedexpenses.data.repository.UserRepository
 import com.example.sharedexpenses.domain.GroupSummary
 import com.example.sharedexpenses.ui.AppViewModelProvider
 import com.example.sharedexpenses.ui.components.AppScreen
+import com.example.sharedexpenses.ui.components.balanceText
 import com.example.sharedexpenses.ui.components.InfoCard
 import com.example.sharedexpenses.ui.components.PrimaryButton
 import com.example.sharedexpenses.ui.components.SecondaryButton
 import com.example.sharedexpenses.ui.components.SectionLabel
 import com.example.sharedexpenses.ui.components.SyncBanner
-import com.example.sharedexpenses.ui.formatDkk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -83,12 +83,4 @@ fun HomeScreen(
             Text(balanceText(group.myBalanceOre), color = MaterialTheme.colorScheme.secondary)
         }
     }
-}
-
-/** "You are owed 120 DKK" / "You owe 20 DKK" / "You are settled up". */
-@Composable
-fun balanceText(balanceOre: Long): String = when {
-    balanceOre > 0 -> stringResource(R.string.you_are_owed, formatDkk(balanceOre))
-    balanceOre < 0 -> stringResource(R.string.you_owe, formatDkk(balanceOre))
-    else -> stringResource(R.string.settled_up)
 }

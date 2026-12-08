@@ -38,7 +38,7 @@ import com.example.sharedexpenses.ui.components.ValueRow
 import com.example.sharedexpenses.ui.components.syncStatusColor
 import com.example.sharedexpenses.ui.components.syncStatusText
 import com.example.sharedexpenses.ui.formatDkk
-import com.example.sharedexpenses.ui.home.balanceText
+import com.example.sharedexpenses.ui.components.balanceText
 
 /** Lo-fi 06 - group overview. */
 @Composable

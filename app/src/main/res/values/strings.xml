@@ -4,7 +4,6 @@
     <!-- Common -->
     <string name="back">Back</string>
     <string name="done">Done</string>
-    <string name="nav_row">%1$s ›</string>
     <string name="title_amount">%1$s · %2$s</string>
     <string name="save_changes">Save changes</string>
     <string name="you_are_owed">You are owed %1$s</string>

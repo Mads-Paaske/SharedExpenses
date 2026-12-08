@@ -1,5 +1,6 @@
 package com.example.sharedexpenses.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -8,14 +9,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,15 +40,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import com.example.sharedexpenses.R
 import com.example.sharedexpenses.data.local.SyncStatus
+import com.example.sharedexpenses.domain.BalanceState
 import com.example.sharedexpenses.ui.theme.SharedExpensesTheme
+import com.example.sharedexpenses.ui.theme.Spacing
 
 /**
  * Layout used by every screen (lo-fi): title bar with optional back arrow,
@@ -70,7 +81,7 @@ fun AppScreen(
         },
         bottomBar = {
             if (bottomButton != null) {
-                Column(Modifier.padding(16.dp)) { bottomButton() }
+                Column(Modifier.padding(Spacing.l)) { bottomButton() }
             }
         },
     ) { innerPadding ->
@@ -79,23 +90,40 @@ fun AppScreen(
                 .padding(innerPadding)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = Spacing.l),
+            verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
             content()
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.s))
         }
     }
 }
 
+/** The lo-fi's dark, full-width main button. 48 dp high (touch target), small rounded corners. */
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Button(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth()) { Text(text) }
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.small,
+        modifier = modifier.fillMaxWidth().heightIn(min = Spacing.minTouch),
+    ) { Text(text, textAlign = TextAlign.Center) }
 }
 
+/** The lo-fi's light grey button with a thin border, for less important actions. */
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth()) { Text(text) }
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        border = BorderStroke(Spacing.hairline, MaterialTheme.colorScheme.outline),
+        modifier = modifier.fillMaxWidth().heightIn(min = Spacing.minTouch),
+    ) { Text(text, textAlign = TextAlign.Center) }
 }
 
 /**
@@ -139,12 +167,6 @@ fun ConfirmDialog(title: String, text: String, confirmText: String, onConfirm: (
     )
 }
 
-/** Outlined row that opens another screen, e.g. "Expenses ›". */
-@Composable
-fun NavRow(text: String, onClick: () -> Unit) {
-    SecondaryButton(text = stringResource(R.string.nav_row, text), onClick = onClick)
-}
-
 /** Light blue card from the lo-fi ("Your balance", "Receipt", ...). */
 @Composable
 fun InfoCard(
@@ -163,8 +185,8 @@ fun InfoCard(
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         )
     }
-    Card(colors = colors, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Card(colors = colors, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
             content()
         }
@@ -177,7 +199,7 @@ fun SectionLabel(text: String) {
         text = text.uppercase(),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp),
+        modifier = Modifier.padding(top = Spacing.s).semantics { heading() },
     )
 }
 
@@ -210,15 +232,35 @@ fun syncStatusColor(status: SyncStatus): Color = when (status) {
     SyncStatus.FAILED -> MaterialTheme.colorScheme.error
 }
 
-@Preview(showBackground = true)
+/** NF04 in list rows: icon + word, so pending / saved / failed is never told by colour alone. */
+@Composable
+fun SyncStatusLabel(status: SyncStatus, modifier: Modifier = Modifier) {
+    val color = syncStatusColor(status)
+    val icon = when (status) {
+        SyncStatus.PENDING -> Icons.Filled.Refresh
+        SyncStatus.SYNCED -> Icons.Filled.Done
+        SyncStatus.FAILED -> Icons.Filled.Warning
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(Spacing.l))
+        Text(syncStatusText(status), style = MaterialTheme.typography.bodySmall, color = color)
+    }
+}
+
+@PreviewLightDark
 @Composable
 private fun AppScreenPreview() {
     SharedExpensesTheme {
-        AppScreen(title = "Weekend trip", onBack = {}, bottomButton = { PrimaryButton("+ Add expense", {}) }) {
-            InfoCard(title = "Your balance") { Text("You are owed 120 DKK") }
-            NavRow("Expenses") {}
-            SectionLabel("Recent expenses")
-            ValueRow("Dinner", "300 DKK", sub = "Alex paid · split between 3")
+        AppScreen(
+            title = "Weekend trip",
+            onBack = {},
+            bottomButton = { PrimaryButton(stringResource(R.string.add_expense_button), {}) },
+        ) {
+            BalanceCard(title = stringResource(R.string.your_balance), state = BalanceState.OWED) { BalanceText(120_00) }
+            NavRow(stringResource(R.string.expenses), onClick = {})
+            SectionLabel(stringResource(R.string.recent_expenses))
+            ListRowCard("Dinner", "Alex paid · 3 people", onClick = {}, amount = "300 DKK")
+            SecondaryButton(stringResource(R.string.banner_retry_now), {})
         }
     }
 }
