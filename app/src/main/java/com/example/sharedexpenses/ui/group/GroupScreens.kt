@@ -329,7 +329,12 @@ fun ReminderScreen(
             bottomButton = { PrimaryButton(stringResource(R.string.send_reminder), reminderViewModel::send, enabled = state.to != null) },
         ) {
             Text(stringResource(R.string.reminder_to, name, state.groupName))
-            Text(stringResource(R.string.outstanding, formatDkk(state.amountOre)), style = MaterialTheme.typography.headlineSmall)
+            // The person owes me this amount, so it gets the "owed" colour and icon.
+            BalanceLine(
+                stringResource(R.string.outstanding, formatDkk(state.amountOre)),
+                balanceStateOf(state.amountOre),
+                style = MaterialTheme.typography.headlineSmall,
+            )
             InfoCard(title = stringResource(R.string.message_preview)) {
                 Text(stringResource(R.string.reminder_message, name.substringBefore(' '), state.me?.name?.substringBefore(' ') ?: "", formatDkk(state.amountOre), state.groupName))
             }
