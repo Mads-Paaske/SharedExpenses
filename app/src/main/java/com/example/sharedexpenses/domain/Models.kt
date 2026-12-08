@@ -24,10 +24,14 @@ data class ExpenseItem(
     val shares: Map<String, Long>,
     /** Names of the people in [shares], by user id. */
     val shareNames: Map<String, String>,
-    val hasReceipt: Boolean,
+    val receiptPath: String?,
     val createdAt: Long,
     val syncStatus: SyncStatus,
-)
+    val isPayment: Boolean,
+) {
+    /** For a payment: the member who received the money. */
+    val receiverId: String? get() = if (isPayment) shares.keys.firstOrNull() else null
+}
 
 /** Everything the group screens need, already calculated. */
 data class GroupDetail(

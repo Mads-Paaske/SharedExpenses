@@ -38,9 +38,12 @@ data class ExpenseEntity(
     /** Amount in øre (1 DKK = 100 øre) so we never round with Double. */
     val amountOre: Long,
     val payerId: String,
-    val hasReceipt: Boolean,
+    /** Path to the receipt photo copied into app storage (F08), or null. */
+    val receiptPath: String?,
     val createdAt: Long,
     val syncStatus: SyncStatus,
+    /** A payment between two members ("settle up"), stored as an expense: payer = who paid, one share = who received. */
+    val isPayment: Boolean = false,
 )
 
 @Entity(tableName = "expense_shares", primaryKeys = ["expenseId", "userId"])
@@ -50,7 +53,10 @@ data class ExpenseShareEntity(
     val shareOre: Long,
 )
 
-enum class ActivityKind { EXPENSE_ADDED, GROUP_CREATED, MEMBERS_UPDATED, REMINDER_SENT, SYNC_COMPLETE }
+enum class ActivityKind {
+    EXPENSE_ADDED, EXPENSE_EDITED, EXPENSE_DELETED, PAYMENT_RECORDED,
+    GROUP_CREATED, MEMBERS_UPDATED, REMINDER_SENT, SYNC_COMPLETE,
+}
 
 /** One row in the Activity/Notifications feed. Text is built in the UI from kind + fields. */
 @Entity(tableName = "activity")
@@ -65,7 +71,15 @@ data class ActivityEntity(
     val createdAt: Long,
 )
 
-enum class RequestType { CREATE_GROUP, UPDATE_GROUP, UPDATE_MEMBERS, ADD_EXPENSE, SEND_REMINDER, UPDATE_PROFILE }
+enum class RequestType {
+    CREATE_GROUP, UPDATE_GROUP, UPDATE_MEMBERS,
+    ADD_EXPENSE, UPDATE_EXPENSE, DELETE_EXPENSE, RECORD_PAYMENT,
+    SEND_REMINDER, UPDATE_PROFILE,
+}
+
+/** Requests that change an expense row - its sync status follows the request (NF04). */
+val RequestType.updatesExpenseStatus: Boolean
+    get() = this == RequestType.ADD_EXPENSE || this == RequestType.UPDATE_EXPENSE || this == RequestType.RECORD_PAYMENT
 
 /**
  * Outbox: every change that must reach the (mock) server is queued here first.

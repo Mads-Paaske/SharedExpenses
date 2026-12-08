@@ -55,6 +55,11 @@ import com.example.sharedexpenses.ui.session.SessionViewModel
 
 private val groupArg = listOf(navArgument(Routes.ARG_GROUP_ID) { type = NavType.StringType })
 private val expenseArg = listOf(navArgument(Routes.ARG_EXPENSE_ID) { type = NavType.StringType })
+private val optionalExpenseArg = navArgument(Routes.ARG_EXPENSE_ID) {
+    type = NavType.StringType
+    nullable = true
+    defaultValue = null
+}
 
 /** Screens that show the bottom bar (Groups / Activity / Profile). */
 private val bottomBarRoutes = setOf(
@@ -194,7 +199,10 @@ fun AppNavigation(
                     )
                 }
                 composable(Routes.EXPENSE_DETAILS, arguments = expenseArg) {
-                    ExpenseDetailsScreen(onBack = { navController.popBackStack() })
+                    ExpenseDetailsScreen(
+                        onBack = { navController.popBackStack() },
+                        onEdit = { groupId, expenseId -> navController.navigate(Routes.editExpense(groupId, expenseId)) },
+                    )
                 }
                 composable(Routes.BALANCES, arguments = groupArg) { entry ->
                     val groupId = entry.groupId()
@@ -212,7 +220,10 @@ fun AppNavigation(
                 }
 
                 // Add expense -> payer / split / receipt -> Save. One AddExpenseViewModel for the whole flow.
-                navigation(startDestination = Routes.ADD_EXPENSE, route = Routes.ADD_EXPENSE_FLOW, arguments = groupArg) {
+                navigation(
+                    startDestination = Routes.ADD_EXPENSE, route = Routes.ADD_EXPENSE_FLOW,
+                    arguments = groupArg + optionalExpenseArg,
+                ) {
                     composable(Routes.ADD_EXPENSE) { entry ->
                         val flowViewModel = entry.addExpenseViewModel(navController)
                         AddExpenseScreen(

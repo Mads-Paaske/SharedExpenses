@@ -31,8 +31,9 @@ object Routes {
     const val BALANCES = "group/{groupId}/balances"
     const val REMINDER = "group/{groupId}/remind/{userId}"
 
-    // Nested graph: add expense (Add expense -> payer / split / receipt), shares one ViewModel
-    const val ADD_EXPENSE_FLOW = "group/{groupId}/add"
+    // Nested graph: add expense (Add expense -> payer / split / receipt), shares one ViewModel.
+    // Optional expenseId = edit that expense with the same screens (F10).
+    const val ADD_EXPENSE_FLOW = "group/{groupId}/add?expenseId={expenseId}"
     const val ADD_EXPENSE = "add_expense"
     const val CHOOSE_PAYER = "add_expense_payer"
     const val SPLIT = "add_expense_split"
@@ -47,4 +48,5 @@ object Routes {
     fun balances(groupId: String) = "group/$groupId/balances"
     fun reminder(groupId: String, userId: String) = "group/$groupId/remind/$userId"
     fun addExpense(groupId: String) = "group/$groupId/add"
+    fun editExpense(groupId: String, expenseId: String) = "group/$groupId/add?expenseId=$expenseId"
 }

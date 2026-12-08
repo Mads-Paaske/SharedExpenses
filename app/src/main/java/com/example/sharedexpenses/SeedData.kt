@@ -51,7 +51,7 @@ object SeedData {
     ) {
         val shares = DebtCalculator.splitEvenly(amountOre, participants)
         db.expenseDao().insertWithShares(
-            ExpenseEntity(id, groupId, title, amountOre, payerId, false, createdAt, SyncStatus.SYNCED),
+            ExpenseEntity(id, groupId, title, amountOre, payerId, null, createdAt, SyncStatus.SYNCED),
             shares.map { (userId, share) -> ExpenseShareEntity(id, userId, share) },
         )
     }

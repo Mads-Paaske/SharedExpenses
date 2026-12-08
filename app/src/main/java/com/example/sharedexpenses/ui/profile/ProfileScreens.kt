@@ -1,10 +1,7 @@
 package com.example.sharedexpenses.ui.profile
 
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.ViewModel
@@ -25,7 +21,9 @@ import com.example.sharedexpenses.data.local.UserEntity
 import com.example.sharedexpenses.data.prefs.NotificationLevel
 import com.example.sharedexpenses.data.repository.UserRepository
 import com.example.sharedexpenses.ui.AppViewModelProvider
+import com.example.sharedexpenses.domain.validateProfile
 import com.example.sharedexpenses.ui.components.AppScreen
+import com.example.sharedexpenses.ui.components.FormField
 import com.example.sharedexpenses.ui.components.InfoCard
 import com.example.sharedexpenses.ui.components.NavRow
 import com.example.sharedexpenses.ui.components.PrimaryButton
@@ -91,26 +89,26 @@ fun EditProfileScreen(
     var email by rememberSaveable { mutableStateOf(user.email) }
     var phone by rememberSaveable { mutableStateOf(user.phone) }
 
+    val fieldErrors = validateProfile(name, email, phone)
+
     AppScreen(
         title = stringResource(R.string.edit_profile),
         onBack = onBack,
         bottomButton = {
             PrimaryButton(
                 stringResource(R.string.save_changes),
-                { profileViewModel.updateProfile(name, email, phone, onBack) },
-                enabled = name.isNotBlank() && email.isNotBlank(),
+                { if (!fieldErrors.any) profileViewModel.updateProfile(name, email, phone, onBack) },
+                enabled = !fieldErrors.any,
             )
         },
     ) {
-        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.field_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(
-            email, { email = it }, label = { Text(stringResource(R.string.field_email)) }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            phone, { phone = it }, label = { Text(stringResource(R.string.field_phone)) }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth(),
-        )
+        // Inline validation (S-16): errors show while typing, since the fields start filled in.
+        FormField(name, { name = it }, stringResource(R.string.field_name),
+            error = if (fieldErrors.name) stringResource(R.string.error_name) else null)
+        FormField(email, { email = it }, stringResource(R.string.field_email),
+            error = if (fieldErrors.email) stringResource(R.string.error_email) else null, keyboardType = KeyboardType.Email)
+        FormField(phone, { phone = it }, stringResource(R.string.field_phone),
+            error = if (fieldErrors.phone) stringResource(R.string.error_phone) else null, keyboardType = KeyboardType.Phone)
     }
 }
 

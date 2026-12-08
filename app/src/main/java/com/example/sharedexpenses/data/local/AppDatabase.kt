@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         UserEntity::class, GroupEntity::class, GroupMemberEntity::class,
         ExpenseEntity::class, ExpenseShareEntity::class, ActivityEntity::class, OutboxEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -26,6 +26,9 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "shared_expenses.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "shared_expenses.db")
+                // Dummy data only (NF06): on a schema change, start over and seed again.
+                .fallbackToDestructiveMigration(dropAllTables = true)
+                .build()
     }
 }

@@ -54,6 +54,14 @@ Log in with `alex@example.com` / `password`.
 - Merged to main only through a pull request reviewed by a teammate who did not generate the code, with CI green
 - AI use logged in the AI dossier (Appendix A), including failures
 
+## Features added after the MVP
+- Edit / delete expense (F10): `ADD_EXPENSE_FLOW` takes an optional `expenseId`; edits go back to PENDING.
+- Payments / settle up (F12, S-08): stored as an expense with `isPayment = true` (payer = who paid,
+  one share = who received), so `DebtCalculator` needs no special case.
+- Receipt photos (F08): Android photo picker, copied into app storage by `ReceiptStorage`.
+- Inline validation (S-02, S-03, S-16): `domain/Validation.kt` + `FormField`.
+- Confirmation dialogs (`ConfirmDialog`) for delete, remove member (S-07) and record payment.
+- DB version 2 with destructive migration – only dummy data, it is re-seeded.
+
 ## Known gaps / not done
-- No real backend, push notifications or camera – all mocked on purpose (NF06).
-- No "mark as paid / record payment" – not in the requirements.
+- No real backend or push notifications to other phones – mocked on purpose (NF06).

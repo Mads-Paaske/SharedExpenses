@@ -1,6 +1,7 @@
 package com.example.sharedexpenses
 
 import android.content.Context
+import com.example.sharedexpenses.data.files.ReceiptStorage
 import com.example.sharedexpenses.data.local.AppDatabase
 import com.example.sharedexpenses.data.network.AndroidNetworkMonitor
 import com.example.sharedexpenses.data.prefs.PreferencesStore
@@ -31,6 +32,7 @@ class AppContainer(context: Context) {
     private val prefs = PreferencesStore(context)
 
     val notifier = Notifier(context, prefs)
+    val receiptStorage = ReceiptStorage(context)
 
     val syncRepository = SyncRepository(database.outboxDao(), scheduler, network)
     val userRepository = UserRepository(database.userDao(), database.activityDao(), prefs, syncRepository)

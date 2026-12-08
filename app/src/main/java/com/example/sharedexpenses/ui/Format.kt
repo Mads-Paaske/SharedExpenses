@@ -21,4 +21,10 @@ fun parseDkk(text: String): Long? {
     return value.movePointRight(2).toLong()
 }
 
+/** 30000 -> "300", 7550 -> "75,50" - the amount as the user would type it (edit expense). */
+fun formatAmountInput(ore: Long): String {
+    val rest = ore % 100
+    return if (rest == 0L) "${ore / 100}" else "${ore / 100},${rest.toString().padStart(2, '0')}"
+}
+
 fun formatTime(millis: Long): String = SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date(millis))

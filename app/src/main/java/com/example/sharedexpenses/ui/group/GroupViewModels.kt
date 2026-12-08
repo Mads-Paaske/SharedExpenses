@@ -53,6 +53,17 @@ class GroupViewModel(
         }
     }
 
+    /** F12 payment / settle up: [fromId] paid [toId] back. */
+    fun recordPayment(fromId: String, toId: String, amountOre: Long) {
+        val detail = group.value ?: return
+        val from = detail.members.firstOrNull { it.id == fromId } ?: return
+        val to = detail.members.firstOrNull { it.id == toId } ?: return
+        viewModelScope.launch {
+            val me = userRepository.currentUser.filterNotNull().first()
+            groupRepository.recordPayment(groupId, from, to, amountOre, me)
+        }
+    }
+
     fun saveMembers(memberIds: List<String>, onDone: () -> Unit) {
         viewModelScope.launch {
             val me = userRepository.currentUser.filterNotNull().first()
