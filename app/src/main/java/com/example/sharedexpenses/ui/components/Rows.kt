@@ -77,6 +77,22 @@ fun ListRowCard(
 }
 
 /**
+ * Same white card as [ListRowCard], but not clickable: for content that has its own buttons
+ * inside, e.g. a settlement with "Remind" and "Mark as received" (lo-fi 12).
+ */
+@Composable
+fun PlainCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(Spacing.hairline, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s), content = content)
+    }
+}
+
+/**
  * Lo-fi 06 navigation rows ("Expenses ›", "3 members ›"): left-aligned text with the chevron on
  * the right, so they read as navigation and not as four competing buttons.
  * [value] is shown under the label (e.g. the coloured balance on the Balances row).

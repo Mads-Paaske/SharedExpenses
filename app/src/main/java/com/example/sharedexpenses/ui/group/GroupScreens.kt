@@ -1,12 +1,15 @@
 package com.example.sharedexpenses.ui.group
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,27 +21,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.sharedexpenses.R
 import com.example.sharedexpenses.data.local.SyncStatus
 import com.example.sharedexpenses.data.local.UserEntity
-import com.example.sharedexpenses.ui.AppViewModelProvider
+import com.example.sharedexpenses.domain.BalanceState
 import com.example.sharedexpenses.domain.ExpenseItem
 import com.example.sharedexpenses.domain.Settlement
+import com.example.sharedexpenses.domain.balanceStateOf
+import com.example.sharedexpenses.ui.AppViewModelProvider
 import com.example.sharedexpenses.ui.components.AppScreen
+import com.example.sharedexpenses.ui.components.BalanceCard
+import com.example.sharedexpenses.ui.components.BalanceLine
+import com.example.sharedexpenses.ui.components.BalanceText
 import com.example.sharedexpenses.ui.components.ConfirmDialog
 import com.example.sharedexpenses.ui.components.InfoCard
+import com.example.sharedexpenses.ui.components.ListRowCard
 import com.example.sharedexpenses.ui.components.NavRow
+import com.example.sharedexpenses.ui.components.PlainCard
 import com.example.sharedexpenses.ui.components.PrimaryButton
 import com.example.sharedexpenses.ui.components.SecondaryButton
 import com.example.sharedexpenses.ui.components.SectionLabel
 import com.example.sharedexpenses.ui.components.SyncBanner
-import com.example.sharedexpenses.ui.components.ValueRow
+import com.example.sharedexpenses.ui.components.SyncStatusLabel
 import com.example.sharedexpenses.ui.components.syncStatusColor
 import com.example.sharedexpenses.ui.components.syncStatusText
 import com.example.sharedexpenses.ui.formatDkk
-import com.example.sharedexpenses.ui.components.balanceText
+import com.example.sharedexpenses.ui.theme.SharedExpensesTheme
+import com.example.sharedexpenses.ui.theme.Spacing
 
 /** Lo-fi 06 - group overview. */
 @Composable
@@ -64,20 +79,27 @@ fun GroupOverviewScreen(
         onBack = onBack,
         bottomButton = { PrimaryButton(stringResource(R.string.add_expense_button), onAddExpense) },
     ) {
-        if (group.group.description.isNotBlank()) Text(group.group.description)
-        Text(group.members.joinToString { it.name }, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        InfoCard(title = stringResource(R.string.your_balance)) { Text(balanceText(myBalance)) }
+        // Description and members: plain text under the title, as in the lo-fi.
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+            if (group.group.description.isNotBlank()) Text(group.group.description)
+            Text(group.members.joinToString { it.name }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        BalanceCard(title = stringResource(R.string.your_balance), state = balanceStateOf(myBalance)) {
+            BalanceText(myBalance)
+        }
         SyncBanner(online = online, requests = requests, onRetry = groupViewModel::retryNow)
+        // Same four rows in the same order as the lo-fi, now styled as navigation.
         NavRow(stringResource(R.string.expenses), onExpenses)
-        NavRow(stringResource(R.string.balances_row, balanceText(myBalance)), onBalances)
+        NavRow(stringResource(R.string.balances), onBalances) {
+            BalanceText(myBalance, style = MaterialTheme.typography.bodyMedium)
+        }
         NavRow(pluralStringResource(R.plurals.members_count, group.members.size, group.members.size), onMembers)
         NavRow(stringResource(R.string.group_settings), onEditGroup)
         SectionLabel(stringResource(R.string.recent_expenses))
-        group.expenses.take(5).forEach { expense ->
-            TextButton(onClick = { onExpenseClick(expense.id) }, modifier = Modifier.fillMaxWidth()) {
-                ValueRow(label = expenseLabel(expense), value = formatDkk(expense.amountOre), sub = expenseSub(expense))
-            }
+        if (group.expenses.isEmpty()) {
+            Text(stringResource(R.string.no_expenses), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        group.expenses.take(5).forEach { expense -> ExpenseRow(expense, onExpenseClick) }
     }
 }
 
@@ -120,6 +142,30 @@ private fun ExpenseListItem(expense: ExpenseItem, onClick: (String) -> Unit) {
     Text(expenseSub(expense), color = syncStatusColor(expense.syncStatus))
 }
 
+/**
+ * One expense or payment as a list row (lo-fi 06 "Recent expenses"). The amount stays neutral:
+ * an expense total is a price, not a debt. The sync status is always shown (NF04).
+ */
+@Composable
+private fun ExpenseRow(expense: ExpenseItem, onClick: (String) -> Unit) {
+    ListRowCard(
+        title = expenseLabel(expense),
+        subtitle = if (expense.isPayment) {
+            stringResource(R.string.payment_row_sub)
+        } else {
+            stringResource(
+                R.string.expense_row_sub,
+                expense.payer?.name ?: "?",
+                pluralStringResource(R.plurals.people_count, expense.shares.size, expense.shares.size),
+            )
+        },
+        amount = formatDkk(expense.amountOre),
+        onClick = { onClick(expense.id) },
+    ) {
+        SyncStatusLabel(expense.syncStatus)
+    }
+}
+
 /** "Dinner" for an expense, "Sam paid Alex" for a payment. */
 @Composable
 private fun expenseLabel(expense: ExpenseItem): String =
@@ -150,16 +196,18 @@ fun BalancesScreen(
     val detail by groupViewModel.group.collectAsStateWithLifecycle()
     val me by groupViewModel.currentUserId.collectAsStateWithLifecycle()
     val group = detail ?: return
-    val owedToMe = group.settlements.filter { it.toId == me }
-    val iOwe = group.settlements.filter { it.fromId == me }
+    val owedToMe = group.settlements.filter { it.toId == me }.sumOf { it.amountOre }
+    val iOwe = group.settlements.filter { it.fromId == me }.sumOf { it.amountOre }
+    val myBalance = group.netBalances[me] ?: 0L
     val unsynced = group.expenses.count { it.syncStatus != SyncStatus.SYNCED }
     // The settlement the user is about to mark as paid (confirmation dialog).
     var confirmPayment by remember { mutableStateOf<Settlement?>(null) }
 
     AppScreen(title = stringResource(R.string.balances_debts), onBack = onBack) {
-        InfoCard(title = stringResource(R.string.your_position)) {
-            Text(stringResource(R.string.you_are_owed, formatDkk(owedToMe.sumOf { it.amountOre })))
-            Text(stringResource(R.string.you_owe, formatDkk(iOwe.sumOf { it.amountOre })))
+        // Both lines from the lo-fi, each in its own colour. A line at 0 DKK is SETTLED, so neutral.
+        BalanceCard(title = stringResource(R.string.your_position), state = balanceStateOf(myBalance)) {
+            BalanceLine(stringResource(R.string.you_are_owed, formatDkk(owedToMe)), balanceStateOf(owedToMe))
+            BalanceLine(stringResource(R.string.you_owe, formatDkk(iOwe)), balanceStateOf(-iOwe))
         }
         if (unsynced > 0) {
             Text(
@@ -170,23 +218,14 @@ fun BalancesScreen(
         SectionLabel(stringResource(R.string.suggested_settlements))
         if (group.settlements.isEmpty()) Text(stringResource(R.string.everyone_settled))
         group.settlements.forEach { s ->
-            when {
-                s.toId == me -> {
-                    SecondaryButton(
-                        text = stringResource(R.string.owes_you_remind, group.memberName(s.fromId), formatDkk(s.amountOre)),
-                        onClick = { onRemind(s.fromId) },
-                    )
-                    TextButton(onClick = { confirmPayment = s }) { Text(stringResource(R.string.mark_received)) }
-                }
-                s.fromId == me -> {
-                    Text(stringResource(R.string.you_owe_person, group.memberName(s.toId), formatDkk(s.amountOre)))
-                    SecondaryButton(stringResource(R.string.mark_paid), { confirmPayment = s })
-                }
-                else -> Text(
-                    stringResource(R.string.person_owes_person, group.memberName(s.fromId), group.memberName(s.toId), formatDkk(s.amountOre)),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            SettlementCard(
+                settlement = s,
+                me = me,
+                fromName = group.memberName(s.fromId),
+                toName = group.memberName(s.toId),
+                onRemind = { onRemind(s.fromId) },
+                onMarkPaid = { confirmPayment = s },
+            )
         }
         InfoCard(title = stringResource(R.string.how_calculated)) {
             Text(stringResource(R.string.how_calculated_body))
@@ -216,6 +255,83 @@ fun BalancesScreen(
             },
             onDismiss = { confirmPayment = null },
         )
+    }
+}
+
+/**
+ * One suggested settlement with its own actions (lo-fi 12), so it is clear which button belongs
+ * to which debt:
+ * - owed to me: green line + "Remind" + "Mark as received"
+ * - I owe: orange line + "Mark as paid"
+ * - between two other people: neutral line, no actions
+ */
+@Composable
+private fun SettlementCard(
+    settlement: Settlement,
+    me: String?,
+    fromName: String,
+    toName: String,
+    onRemind: () -> Unit,
+    onMarkPaid: () -> Unit,
+) {
+    val amount = formatDkk(settlement.amountOre)
+    PlainCard {
+        when (me) {
+            settlement.toId -> {
+                BalanceLine(stringResource(R.string.owes_you, fromName, amount), BalanceState.OWED)
+                val remindCd = stringResource(R.string.remind_cd, fromName, amount)
+                val receivedCd = stringResource(R.string.mark_received_cd, fromName, amount)
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    SecondaryButton(
+                        stringResource(R.string.remind), onRemind,
+                        modifier = Modifier.weight(1f).semantics { contentDescription = remindCd },
+                    )
+                    SecondaryButton(
+                        stringResource(R.string.mark_received), onMarkPaid,
+                        modifier = Modifier.weight(1f).semantics { contentDescription = receivedCd },
+                    )
+                }
+            }
+            settlement.fromId -> {
+                BalanceLine(stringResource(R.string.you_owe_person, toName, amount), BalanceState.OWES)
+                val paidCd = stringResource(R.string.mark_paid_cd, toName, amount)
+                SecondaryButton(
+                    stringResource(R.string.mark_paid), onMarkPaid,
+                    modifier = Modifier.semantics { contentDescription = paidCd },
+                )
+            }
+            else -> Text(
+                stringResource(R.string.person_owes_person, fromName, toName, amount),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun SettlementCardPreview() {
+    SharedExpensesTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                SettlementCard(Settlement("sam", "me", 70_00), "me", "Sam", "Alex", {}, {})
+                SettlementCard(Settlement("me", "mia", 20_00), "me", "Alex", "Mia", {}, {})
+                SettlementCard(Settlement("sam", "mia", 50_00), "me", "Sam", "Mia", {}, {})
+            }
+        }
+    }
+}
+
+@Preview(name = "200 % font", fontScale = 2f, widthDp = 360)
+@Composable
+private fun SettlementCardLargeFontPreview() {
+    SharedExpensesTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                SettlementCard(Settlement("sam", "me", 1_234_50), "me", "Maximilian Christoffersen", "Alex", {}, {})
+                SettlementCard(Settlement("me", "mia", 20_00), "me", "Alex", "Mia", {}, {})
+            }
+        }
     }
 }
 

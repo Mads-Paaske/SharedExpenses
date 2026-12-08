@@ -55,8 +55,7 @@
     <string name="my_groups">My groups</string>
     <string name="across_groups">Across your groups</string>
     <string name="your_groups">Your groups</string>
-    <string name="no_groups">You are not in any groups yet.</string>
-    <string name="group_row">%1$s · %2$s</string>
+    <string name="no_groups">No groups yet. Create one to start sharing costs.</string>
     <string name="create_group_button">+ Create group</string>
 
     <!-- Sync feedback (NF03, NF04) -->
@@ -91,11 +90,14 @@
     <!-- Group overview (lo-fi 06) -->
     <string name="your_balance">Your balance</string>
     <string name="expenses">Expenses</string>
-    <string name="balances_row">Balances · %1$s</string>
+    <string name="balances">Balances</string>
     <string name="group_settings">Group settings</string>
     <string name="recent_expenses">Recent expenses</string>
     <string name="add_expense_button">+ Add expense</string>
     <string name="expense_sub">%1$s paid · split between %2$s · %3$s</string>
+    <!-- List row subtitle, lo-fi 06: "Alex paid · 3 people" -->
+    <string name="expense_row_sub">%1$s paid · %2$s</string>
+    <string name="payment_row_sub">Payment</string>
 
     <!-- Expenses & history (lo-fi 08) -->
     <string name="expenses_history">Expenses &amp; history</string>
@@ -200,7 +202,12 @@
     </plurals>
     <string name="suggested_settlements">Suggested settlements</string>
     <string name="everyone_settled">Everyone is settled up.</string>
-    <string name="owes_you_remind">%1$s owes you %2$s · Remind</string>
+    <string name="owes_you">%1$s owes you %2$s</string>
+    <string name="remind">Remind</string>
+    <!-- Spoken by TalkBack, so each button says which settlement it belongs to -->
+    <string name="remind_cd">Remind %1$s about %2$s</string>
+    <string name="mark_received_cd">Mark %2$s from %1$s as received</string>
+    <string name="mark_paid_cd">Mark %2$s to %1$s as paid</string>
     <string name="you_owe_person">You owe %1$s %2$s</string>
     <string name="person_owes_person">%1$s owes %2$s %3$s</string>
     <string name="how_calculated">How this is calculated</string>
