@@ -102,7 +102,7 @@
     <!-- Expenses & history (lo-fi 08) -->
     <string name="expenses_history">Expenses &amp; history</string>
     <string name="all_activity_in">%1$s · All activity</string>
-    <string name="no_expenses">No expenses yet.</string>
+    <string name="no_expenses">No expenses yet. Add the first one with the button below.</string>
 
     <!-- Add expense flow (lo-fi 09, 10, 20, 21) -->
     <string name="add_expense">Add expense</string>
@@ -113,7 +113,7 @@
     <string name="receipt_attached">Receipt attached · View or remove</string>
     <string name="equal_share">Equal share: %1$s per person</string>
     <string name="save_expense">Save expense</string>
-    <string name="error_expense_form">Enter a name, a valid amount and at least one participant.</string>
+    <string name="error_expense_form">Enter a name, an amount above 0 (for example 150,50) and at least one participant.</string>
     <string name="choose_payer">Choose payer</string>
     <string name="who_paid">Who paid for %1$s?</string>
     <string name="this_expense">this expense</string>
@@ -178,7 +178,7 @@
     <string name="payment_label">%1$s paid %2$s</string>
     <string name="payment_sub">Payment · %1$s</string>
     <string name="payment_activity">Payment activity</string>
-    <string name="no_payments">No payments yet.</string>
+    <string name="no_payments">No payments recorded yet.</string>
     <string name="mark_paid">Mark as paid</string>
     <string name="mark_received">Mark as received</string>
     <string name="record_payment">Record payment</string>
@@ -234,7 +234,7 @@
     <string name="activity">Activity</string>
     <string name="recent_activity">Recent activity</string>
     <string name="waiting_to_sync">Waiting to sync</string>
-    <string name="no_activity">No activity yet.</string>
+    <string name="no_activity">No activity yet. Changes in your groups show up here.</string>
     <string name="sync_complete">Sync complete</string>
     <string name="sync_complete_body">Your previously failed change was saved: %1$s · %2$s</string>
     <string name="group_and_time">%1$s · %2$s</string>
