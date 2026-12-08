@@ -3,20 +3,18 @@ package com.example.sharedexpenses.ui.expense
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -27,13 +25,16 @@ import com.example.sharedexpenses.R
 import com.example.sharedexpenses.data.local.SyncStatus
 import com.example.sharedexpenses.ui.AppViewModelProvider
 import com.example.sharedexpenses.ui.components.AppScreen
+import com.example.sharedexpenses.ui.components.CheckboxRow
 import com.example.sharedexpenses.ui.components.ConfirmDialog
 import com.example.sharedexpenses.ui.components.InfoCard
+import com.example.sharedexpenses.ui.components.NavRow
 import com.example.sharedexpenses.ui.components.PrimaryButton
+import com.example.sharedexpenses.ui.components.RadioRow
 import com.example.sharedexpenses.ui.components.ReceiptImage
 import com.example.sharedexpenses.ui.components.SecondaryButton
+import com.example.sharedexpenses.ui.components.SyncStatusLabel
 import com.example.sharedexpenses.ui.components.ValueRow
-import com.example.sharedexpenses.ui.components.syncStatusText
 import com.example.sharedexpenses.ui.formatDkk
 import com.example.sharedexpenses.ui.formatTime
 
@@ -72,8 +73,9 @@ fun AddExpenseScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
-        SecondaryButton(stringResource(R.string.paid_by, state.payerName), onChoosePayer)
-        SecondaryButton(
+        // These three rows open another screen, so they are navigation rows (chevron), as on lo-fi 06.
+        NavRow(stringResource(R.string.paid_by, state.payerName), onChoosePayer)
+        NavRow(
             if (state.splitAll) {
                 stringResource(R.string.split_all, state.members.size)
             } else {
@@ -81,7 +83,7 @@ fun AddExpenseScreen(
             },
             onSplit,
         )
-        SecondaryButton(
+        NavRow(
             if (state.receiptPath != null) stringResource(R.string.receipt_attached) else stringResource(R.string.attach_receipt_optional),
             onAttachReceipt,
         )
@@ -105,10 +107,10 @@ fun ChoosePayerScreen(addExpenseViewModel: AddExpenseViewModel, onBack: () -> Un
         bottomButton = { PrimaryButton(stringResource(R.string.done), onBack) },
     ) {
         Text(stringResource(R.string.who_paid, state.title.ifBlank { stringResource(R.string.this_expense) }))
-        state.members.forEach { member ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = state.payerId == member.id, onClick = { addExpenseViewModel.setPayer(member.id) })
-                Text(member.name)
+        // selectableGroup: TalkBack announces the rows as one group of options ("1 of 3").
+        Column(Modifier.selectableGroup()) {
+            state.members.forEach { member ->
+                RadioRow(member.name, selected = state.payerId == member.id, onClick = { addExpenseViewModel.setPayer(member.id) })
             }
         }
     }
@@ -124,22 +126,28 @@ fun SplitScreen(addExpenseViewModel: AddExpenseViewModel, onBack: () -> Unit) {
         bottomButton = { PrimaryButton(stringResource(R.string.apply_split), onBack, enabled = state.participants.isNotEmpty()) },
     ) {
         state.amountOre?.let { Text(stringResource(R.string.title_amount, state.title, formatDkk(it))) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = state.splitAll, onClick = { addExpenseViewModel.setSplitAll(true) })
-            Text(pluralStringResource(R.plurals.all_members_people, state.members.size, state.members.size))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = !state.splitAll, onClick = { addExpenseViewModel.setSplitAll(false) })
-            Text(stringResource(R.string.selected_members))
+        Column(Modifier.selectableGroup()) {
+            RadioRow(
+                pluralStringResource(R.plurals.all_members_people, state.members.size, state.members.size),
+                selected = state.splitAll,
+                onClick = { addExpenseViewModel.setSplitAll(true) },
+            )
+            RadioRow(
+                stringResource(R.string.selected_members),
+                selected = !state.splitAll,
+                onClick = { addExpenseViewModel.setSplitAll(false) },
+            )
         }
         if (!state.splitAll) {
+            // Shares are parts of a price, not debts, so they stay neutral in the light blue card.
             InfoCard {
                 state.members.forEach { member ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(member.id in state.selectedIds, { addExpenseViewModel.toggleSelected(member.id) })
-                        Text(member.name, modifier = Modifier.weight(1f))
-                        Text(formatDkk(state.shares[member.id] ?: 0))
-                    }
+                    CheckboxRow(
+                        text = member.name,
+                        checked = member.id in state.selectedIds,
+                        onCheckedChange = { addExpenseViewModel.toggleSelected(member.id) },
+                        trailing = formatDkk(state.shares[member.id] ?: 0),
+                    )
                 }
             }
         }
@@ -223,10 +231,11 @@ fun ExpenseDetailsScreen(
                 if (path != null) ReceiptImage(path) else Text(stringResource(R.string.no_receipt))
             }
         }
-        Text(
-            if (item.syncStatus == SyncStatus.SYNCED) stringResource(R.string.saved_members_notified) else syncStatusText(item.syncStatus),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (item.syncStatus == SyncStatus.SYNCED) {
+            Text(stringResource(R.string.saved_members_notified), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            SyncStatusLabel(item.syncStatus)
+        }
         if (!item.isPayment) SecondaryButton(stringResource(R.string.edit_expense), { onEdit(item.groupId, item.id) })
         SecondaryButton(
             stringResource(if (item.isPayment) R.string.delete_payment else R.string.delete_expense),

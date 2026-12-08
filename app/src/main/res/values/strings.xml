@@ -106,11 +106,11 @@
 
     <!-- Add expense flow (lo-fi 09, 10, 20, 21) -->
     <string name="add_expense">Add expense</string>
-    <string name="paid_by">Paid by: %1$s ▾</string>
-    <string name="split_all">Split: All %1$d members ▾</string>
-    <string name="split_selected">Split: %1$d selected ▾</string>
+    <string name="paid_by">Paid by: %1$s</string>
+    <string name="split_all">Split: All %1$d members</string>
+    <string name="split_selected">Split: %1$d selected</string>
     <string name="attach_receipt_optional">+ Attach receipt (optional)</string>
-    <string name="receipt_attached">Receipt attached ✓</string>
+    <string name="receipt_attached">Receipt attached · View or remove</string>
     <string name="equal_share">Equal share: %1$s per person</string>
     <string name="save_expense">Save expense</string>
     <string name="error_expense_form">Enter a name, a valid amount and at least one participant.</string>
