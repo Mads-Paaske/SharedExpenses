@@ -49,8 +49,6 @@ import com.example.sharedexpenses.ui.components.SecondaryButton
 import com.example.sharedexpenses.ui.components.SectionLabel
 import com.example.sharedexpenses.ui.components.SyncBanner
 import com.example.sharedexpenses.ui.components.SyncStatusLabel
-import com.example.sharedexpenses.ui.components.syncStatusColor
-import com.example.sharedexpenses.ui.components.syncStatusText
 import com.example.sharedexpenses.ui.formatDkk
 import com.example.sharedexpenses.ui.theme.SharedExpensesTheme
 import com.example.sharedexpenses.ui.theme.Spacing
@@ -121,25 +119,17 @@ fun ExpensesScreen(
         bottomButton = { PrimaryButton(stringResource(R.string.add_expense_button), onAddExpense) },
     ) {
         Text(stringResource(R.string.all_activity_in, group.group.name), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (expenses.isEmpty()) Text(stringResource(R.string.no_expenses))
-        expenses.forEach { ExpenseListItem(it, onExpenseClick) }
+        // Same row as lo-fi 06: title, payer and split, amount, and the sync status (NF04).
+        if (expenses.isEmpty()) {
+            Text(stringResource(R.string.no_expenses), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        expenses.forEach { ExpenseRow(it, onExpenseClick) }
         SectionLabel(stringResource(R.string.payment_activity))
-        if (payments.isEmpty()) Text(stringResource(R.string.no_payments))
-        payments.forEach { ExpenseListItem(it, onExpenseClick) }
+        if (payments.isEmpty()) {
+            Text(stringResource(R.string.no_payments), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        payments.forEach { ExpenseRow(it, onExpenseClick) }
     }
-}
-
-@Composable
-private fun ExpenseListItem(expense: ExpenseItem, onClick: (String) -> Unit) {
-    SecondaryButton(
-        text = if (expense.isPayment) {
-            stringResource(R.string.title_amount, expenseLabel(expense), formatDkk(expense.amountOre))
-        } else {
-            stringResource(R.string.title_amount, expense.title, formatDkk(expense.amountOre))
-        },
-        onClick = { onClick(expense.id) },
-    )
-    Text(expenseSub(expense), color = syncStatusColor(expense.syncStatus))
 }
 
 /**
@@ -172,19 +162,6 @@ private fun expenseLabel(expense: ExpenseItem): String =
     if (expense.isPayment) {
         stringResource(R.string.payment_label, expense.payer?.name ?: "?", expense.receiverId?.let { expense.shareNames[it] } ?: "?")
     } else expense.title
-
-@Composable
-private fun expenseSub(expense: ExpenseItem): String =
-    if (expense.isPayment) {
-        stringResource(R.string.payment_sub, syncStatusText(expense.syncStatus))
-    } else {
-        stringResource(
-            R.string.expense_sub,
-            expense.payer?.name ?: "?",
-            pluralStringResource(R.plurals.people_count, expense.shares.size, expense.shares.size),
-            syncStatusText(expense.syncStatus),
-        )
-    }
 
 /** Lo-fi 12 - Balances & debts (F11). */
 @Composable

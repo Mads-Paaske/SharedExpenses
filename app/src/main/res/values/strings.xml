@@ -94,7 +94,6 @@
     <string name="group_settings">Group settings</string>
     <string name="recent_expenses">Recent expenses</string>
     <string name="add_expense_button">+ Add expense</string>
-    <string name="expense_sub">%1$s paid · split between %2$s · %3$s</string>
     <!-- List row subtitle, lo-fi 06: "Alex paid · 3 people" -->
     <string name="expense_row_sub">%1$s paid · %2$s</string>
     <string name="payment_row_sub">Payment</string>
