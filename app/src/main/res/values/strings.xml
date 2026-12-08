@@ -234,7 +234,6 @@
     <string name="activity">Activity</string>
     <string name="recent_activity">Recent activity</string>
     <string name="waiting_to_sync">Waiting to sync</string>
-    <string name="request_status">%1$s · %2$s</string>
     <string name="no_activity">No activity yet.</string>
     <string name="sync_complete">Sync complete</string>
     <string name="sync_complete_body">Your previously failed change was saved: %1$s · %2$s</string>

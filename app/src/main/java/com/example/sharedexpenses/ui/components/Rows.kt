@@ -37,6 +37,7 @@ import com.example.sharedexpenses.ui.theme.Spacing
  * bold amount on the right. Used for groups (04), recent expenses (06) and the expense list (08).
  * The whole card is one button; TalkBack reads its texts together.
  *
+ * @param onClick null for a row that only shows information (e.g. an activity item, lo-fi 14).
  * @param amount neutral text on the right (an expense total is a price, not a debt). Null = none.
  * @param supporting extra line under the subtitle, e.g. a coloured balance or the sync status.
  */
@@ -44,18 +45,12 @@ import com.example.sharedexpenses.ui.theme.Spacing
 fun ListRowCard(
     title: String,
     subtitle: String?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     amount: String? = null,
     supporting: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(Spacing.hairline, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.fillMaxWidth(),
-    ) {
+    RowSurface(onClick, modifier) {
         Row(
             modifier = Modifier
                 .heightIn(min = Spacing.minTouch)
@@ -73,6 +68,19 @@ fun ListRowCard(
             }
             if (amount != null) Text(amount, style = MaterialTheme.typography.titleSmall)
         }
+    }
+}
+
+/** White card with a thin border; a button only when [onClick] is set. */
+@Composable
+private fun RowSurface(onClick: (() -> Unit)?, modifier: Modifier, content: @Composable () -> Unit) {
+    val shape = MaterialTheme.shapes.small
+    val color = MaterialTheme.colorScheme.surfaceContainer
+    val border = BorderStroke(Spacing.hairline, MaterialTheme.colorScheme.outlineVariant)
+    if (onClick != null) {
+        Surface(onClick = onClick, shape = shape, color = color, border = border, modifier = modifier.fillMaxWidth(), content = content)
+    } else {
+        Surface(shape = shape, color = color, border = border, modifier = modifier.fillMaxWidth(), content = content)
     }
 }
 
