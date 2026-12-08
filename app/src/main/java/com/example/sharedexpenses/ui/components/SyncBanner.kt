@@ -47,7 +47,7 @@ private fun SyncBannerOfflinePreview() {
     SharedExpensesTheme {
         SyncBanner(
             online = false,
-            requests = listOf(OutboxEntity(1, com.example.sharedexpenses.data.local.RequestType.ADD_EXPENSE, "e", "Groceries", 150_00, SyncStatus.FAILED, 1, 0)),
+            requests = listOf(OutboxEntity(id = 1, type = com.example.sharedexpenses.data.local.RequestType.ADD_EXPENSE, refId = "e", label = "Groceries", amountOre = 150_00, status = SyncStatus.FAILED, attempts = 1, createdAt = 0)),
             onRetry = {},
         )
     }

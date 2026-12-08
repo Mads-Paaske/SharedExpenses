@@ -12,8 +12,6 @@ data class UserEntity(
     val name: String,
     val email: String,
     val phone: String,
-    // Mock authentication (NF06) - never a real password.
-    val password: String,
 )
 
 @Entity(tableName = "groups")
@@ -82,7 +80,7 @@ val RequestType.updatesExpenseStatus: Boolean
     get() = this == RequestType.ADD_EXPENSE || this == RequestType.UPDATE_EXPENSE || this == RequestType.RECORD_PAYMENT
 
 /**
- * Outbox: every change that must reach the (mock) server is queued here first.
+ * Outbox: every change that must reach the server (Firestore) is queued here first.
  * The SyncWorker sends them and retries failed ones in the background (NF01).
  */
 @Entity(tableName = "outbox")
@@ -93,6 +91,8 @@ data class OutboxEntity(
     val refId: String,
     /** Short label shown to the user, e.g. "Groceries". */
     val label: String,
+    /** Group the row belongs to - only needed when the row itself is already deleted locally (DELETE_EXPENSE). */
+    val groupId: String? = null,
     val amountOre: Long = 0,
     val status: SyncStatus = SyncStatus.PENDING,
     val attempts: Int = 0,

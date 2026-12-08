@@ -28,7 +28,8 @@ Requirements: F01–F13 and NF01–NF06 in the design document. **Reliability is
 ```
 Compose screens  ->  ViewModels (StateFlow)  ->  Repositories  ->  Room (single source of truth)
                                                      |
-                                                     +-> Outbox table -> SyncWorker (WorkManager) -> FakeRemoteApi
+                                                     +-> Outbox table -> SyncWorker (WorkManager) -> Firestore
+                                                     <- FirestoreSync (snapshot listeners) <- Firestore
 ```
 - `data/local` – Room entities + DAOs. Screens only read from Room, so data is available offline (NF03).
 - `data/repository` – every write goes to Room first (UI never waits for network, NF02) and is queued in the
@@ -36,15 +37,21 @@ Compose screens  ->  ViewModels (StateFlow)  ->  Repositories  ->  Room (single 
 - `data/sync/SyncEngine` – sends the outbox; marks rows SYNCED / FAILED. Pure Kotlin → unit-testable.
 - `data/sync/SyncWorker` – WorkManager job, `NetworkType.CONNECTED`, exponential backoff, `Result.retry()` (NF01).
 - `data/sync/Notifier` – system notifications; NF05 "previously failed request succeeded" is always shown.
-- `data/remote/FakeRemoteApi` – mock server (NF06), 2.5 s latency, fails when offline or when the demo
-  "simulate network failure" switch is on (`NetworkMonitor.setSimulatedOffline`).
+- `data/remote/FirestoreRemoteApi` – sends outbox requests to Cloud Firestore. Fails (IOException → retry) when
+  offline, when Firestore doesn't answer within 15 s, or when the demo "simulate network failure" switch is on.
+- `data/remote/FirestoreSync` + `RemoteMerger` – listen to Firestore while logged in and copy other members'
+  changes into Room. A local change still in the outbox always wins over the server copy (`RemoteMergerTest`).
+- Firestore layout: `users/{uid}`, `groups/{groupId}` (with `memberIds`), `groups/{groupId}/expenses/{id}`.
+  Security rules: `firestore.rules` in the repo root. Receipt photos stay on the phone that added them.
+- Login: Firebase Authentication (email + password). User id = Firebase uid. Log out clears Room.
 - `domain/DebtCalculator` – F10 algorithm (net balances + greedy settlements). Money is `Long` øre, never `Double`.
 - Only SYNCED expenses count in balances ("excluded from shared balances until synced").
 - `AppContainer` – manual dependency injection, created in `SharedExpensesApplication`.
 
-## Demo data
-Seeded on first launch (`SeedData.kt`): Alex, Sam, Mia, Taylor; groups "Weekend trip" and "Flatmates".
-Log in with `alex@example.com` / `password`.
+## Firebase setup
+The app needs `app/google-services.json` from the group's Firebase project (package `com.example.sharedexpenses`),
+with Email/Password sign-in and Cloud Firestore enabled and `firestore.rules` published.
+There is no seeded demo data any more: create accounts in the app and make groups between them.
 
 ## Definition of done
 - Builds: `./gradlew assembleDebug`
@@ -61,7 +68,10 @@ Log in with `alex@example.com` / `password`.
 - Receipt photos (F08): Android photo picker, copied into app storage by `ReceiptStorage`.
 - Inline validation (S-02, S-03, S-16): `domain/Validation.kt` + `FormField`.
 - Confirmation dialogs (`ConfirmDialog`) for delete, remove member (S-07) and record payment.
-- DB version 2 with destructive migration – only dummy data, it is re-seeded.
+- Firebase Authentication + Cloud Firestore replace the mock login and `FakeRemoteApi` (now a test double).
+- DB version 3 with destructive migration – the shared data is downloaded again from Firestore.
 
 ## Known gaps / not done
-- No real backend or push notifications to other phones – mocked on purpose (NF06).
+- No push notifications to other phones (needs Cloud Functions / Blaze plan). Changes from others appear while
+  the app is running, through the Firestore listeners.
+- Receipt photos are not uploaded (would need Firebase Storage).

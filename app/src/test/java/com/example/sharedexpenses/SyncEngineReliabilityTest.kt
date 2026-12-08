@@ -11,7 +11,6 @@ import com.example.sharedexpenses.data.local.OutboxEntity
 import com.example.sharedexpenses.data.local.RequestType
 import com.example.sharedexpenses.data.local.SyncStatus
 import com.example.sharedexpenses.data.network.NetworkMonitor
-import com.example.sharedexpenses.data.remote.FakeRemoteApi
 import com.example.sharedexpenses.data.sync.SyncEngine
 import com.example.sharedexpenses.data.sync.SyncListener
 import kotlinx.coroutines.flow.Flow
@@ -143,6 +142,7 @@ class SyncEngineReliabilityTest {
         override fun observe(id: Long): Flow<OutboxEntity?> = flowOf(items.firstOrNull { it.id == id })
         override suspend fun insert(item: OutboxEntity): Long { items += item; return item.id }
         override suspend fun update(item: OutboxEntity) { items.replaceAll { if (it.id == item.id) item else it } }
+        override suspend fun hasUnsent(refId: String) = items.any { it.refId == refId && it.status != SyncStatus.SYNCED }
     }
 
     private class FakeExpenseDao : ExpenseDao {
@@ -158,6 +158,8 @@ class SyncEngineReliabilityTest {
         override suspend fun get(id: String): ExpenseEntity? = null
         override suspend fun deleteShares(expenseId: String) {}
         override suspend fun deleteExpense(id: String) { statuses.remove(id) }
+        override suspend fun getForGroup(groupId: String): List<ExpenseEntity> = emptyList()
+        override suspend fun getShares(expenseId: String): List<ExpenseShareEntity> = emptyList()
     }
 
     private class FakeActivityDao : ActivityDao {

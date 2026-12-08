@@ -36,8 +36,6 @@
     <string name="welcome_body">Track shared costs and see who owes what.</string>
     <string name="create_account">Create account</string>
     <string name="log_in">Log in</string>
-    <string name="demo_mock_note">Demo uses mock accounts and data.</string>
-    <string name="demo_auth_note">Demo authentication - no real credentials. Demo account: alex@example.com / password</string>
     <string name="create_profile">Create profile</string>
     <string name="error_wrong_login">Wrong email or password.</string>
     <string name="error_name">Enter your name (at least 2 characters).</string>
@@ -45,6 +43,8 @@
     <string name="error_phone">Enter a valid phone number (8–15 digits).</string>
     <string name="error_password_short">Use at least %1$d characters.</string>
     <string name="error_password_empty">Enter your password.</string>
+    <string name="error_no_connection">Could not reach the server. Check your connection and try again.</string>
+    <string name="error_register_rejected">The account could not be created. Check the email and password.</string>
     <string name="error_email_taken">An account with this email already exists.</string>
 
     <!-- Bottom bar -->

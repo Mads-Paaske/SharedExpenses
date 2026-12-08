@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         UserEntity::class, GroupEntity::class, GroupMemberEntity::class,
         ExpenseEntity::class, ExpenseShareEntity::class, ActivityEntity::class, OutboxEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -27,7 +27,7 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "shared_expenses.db")
-                // Dummy data only (NF06): on a schema change, start over and seed again.
+                // Firestore has the shared data: on a schema change, start over and download it again.
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }

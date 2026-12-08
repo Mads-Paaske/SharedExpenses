@@ -111,6 +111,7 @@ fun FormField(
     keyboardType: KeyboardType = KeyboardType.Text,
     isPassword: Boolean = false,
     singleLine: Boolean = true,
+    enabled: Boolean = true,
 ) {
     OutlinedTextField(
         value = value,
@@ -119,6 +120,7 @@ fun FormField(
         isError = error != null,
         supportingText = error?.let { { Text(it) } },
         singleLine = singleLine,
+        enabled = enabled,
         visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = if (isPassword) KeyboardType.Password else keyboardType),
         modifier = Modifier.fillMaxWidth(),

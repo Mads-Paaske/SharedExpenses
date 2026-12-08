@@ -20,9 +20,12 @@ class SyncRepository(
 
     fun observeRequest(id: Long): Flow<OutboxEntity?> = outboxDao.observe(id)
 
-    suspend fun enqueue(type: RequestType, refId: String, label: String, amountOre: Long = 0): Long {
+    suspend fun enqueue(type: RequestType, refId: String, label: String, amountOre: Long = 0, groupId: String? = null): Long {
         val id = outboxDao.insert(
-            OutboxEntity(type = type, refId = refId, label = label, amountOre = amountOre, createdAt = System.currentTimeMillis())
+            OutboxEntity(
+                type = type, refId = refId, label = label, amountOre = amountOre,
+                groupId = groupId, createdAt = System.currentTimeMillis(),
+            )
         )
         scheduler.syncNow()
         return id

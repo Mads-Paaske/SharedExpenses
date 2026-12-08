@@ -19,12 +19,6 @@ interface UserDao {
     @Query("SELECT * FROM users WHERE id = :id")
     suspend fun get(id: String): UserEntity?
 
-    @Query("SELECT * FROM users WHERE lower(email) = lower(:email) LIMIT 1")
-    suspend fun findByEmail(email: String): UserEntity?
-
-    @Query("SELECT COUNT(*) FROM users")
-    suspend fun count(): Int
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(user: UserEntity)
 }
@@ -46,6 +40,12 @@ interface GroupDao {
     @Query("SELECT * FROM group_members")
     fun observeAllMemberships(): Flow<List<GroupMemberEntity>>
 
+    @Query("SELECT userId FROM group_members WHERE groupId = :groupId")
+    suspend fun memberIds(groupId: String): List<String>
+
+    @Query("SELECT groupId FROM group_members WHERE userId = :userId")
+    suspend fun groupIdsFor(userId: String): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(group: GroupEntity)
 
@@ -59,6 +59,24 @@ interface GroupDao {
     suspend fun replaceMembers(groupId: String, userIds: List<String>) {
         clearMembers(groupId)
         addMembers(userIds.map { GroupMemberEntity(groupId, it) })
+    }
+
+    @Query("DELETE FROM expense_shares WHERE expenseId IN (SELECT id FROM expenses WHERE groupId = :groupId)")
+    suspend fun deleteSharesOfGroup(groupId: String)
+
+    @Query("DELETE FROM expenses WHERE groupId = :groupId")
+    suspend fun deleteExpensesOfGroup(groupId: String)
+
+    @Query("DELETE FROM groups WHERE id = :groupId")
+    suspend fun deleteGroupRow(groupId: String)
+
+    /** The user is no longer a member on the server: remove the group and everything in it from this phone. */
+    @Transaction
+    suspend fun deleteGroup(groupId: String) {
+        deleteSharesOfGroup(groupId)
+        deleteExpensesOfGroup(groupId)
+        clearMembers(groupId)
+        deleteGroupRow(groupId)
     }
 }
 
@@ -96,6 +114,12 @@ interface ExpenseDao {
 
     @Query("SELECT * FROM expenses WHERE id = :id")
     suspend fun get(id: String): ExpenseEntity?
+
+    @Query("SELECT * FROM expenses WHERE groupId = :groupId")
+    suspend fun getForGroup(groupId: String): List<ExpenseEntity>
+
+    @Query("SELECT * FROM expense_shares WHERE expenseId = :expenseId")
+    suspend fun getShares(expenseId: String): List<ExpenseShareEntity>
 
     @Query("DELETE FROM expense_shares WHERE expenseId = :expenseId")
     suspend fun deleteShares(expenseId: String)
@@ -137,6 +161,10 @@ interface OutboxDao {
 
     @Query("SELECT * FROM outbox WHERE id = :id")
     fun observe(id: Long): Flow<OutboxEntity?>
+
+    /** True while a local change to this row is still waiting to reach the server. */
+    @Query("SELECT EXISTS(SELECT 1 FROM outbox WHERE refId = :refId AND status != 'SYNCED')")
+    suspend fun hasUnsent(refId: String): Boolean
 
     @Insert
     suspend fun insert(item: OutboxEntity): Long
