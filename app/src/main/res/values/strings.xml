@@ -84,6 +84,7 @@
     <string name="find_people">Find people</string>
     <string name="search_name_email">Search name or email</string>
     <string name="selected_members">Selected members</string>
+    <string name="no_people_found">No one matches that name or email.</string>
     <string name="save_members">Save members</string>
     <string name="remove_member_note">Removing a member keeps their existing expenses in the history.</string>
 

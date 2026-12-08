@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -17,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -39,6 +37,7 @@ import com.example.sharedexpenses.ui.components.AppScreen
 import com.example.sharedexpenses.ui.components.BalanceCard
 import com.example.sharedexpenses.ui.components.BalanceLine
 import com.example.sharedexpenses.ui.components.BalanceText
+import com.example.sharedexpenses.ui.components.CheckboxRow
 import com.example.sharedexpenses.ui.components.ConfirmDialog
 import com.example.sharedexpenses.ui.components.InfoCard
 import com.example.sharedexpenses.ui.components.ListRowCard
@@ -475,18 +474,18 @@ private fun MemberPicker(users: List<UserEntity>, me: String?, selected: List<St
         placeholder = { Text(stringResource(R.string.search_name_email)) },
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
-    SectionLabel(stringResource(R.string.selected_members))
-    users
-        .filter { query.isBlank() || it.name.contains(query, true) || it.email.contains(query, true) }
-        .forEach { user ->
+    val matches = users.filter { query.isBlank() || it.name.contains(query, true) || it.email.contains(query, true) }
+    // Lo-fi 05 / 07: the people sit in a light blue card. Each whole row toggles the checkbox.
+    InfoCard(title = stringResource(R.string.selected_members)) {
+        if (matches.isEmpty()) Text(stringResource(R.string.no_people_found))
+        matches.forEach { user ->
             val isMe = user.id == me
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    checked = isMe || user.id in selected,
-                    enabled = !isMe,
-                    onCheckedChange = { checked -> onChange(if (checked) selected + user.id else selected - user.id) },
-                )
-                Text(if (isMe) stringResource(R.string.name_you, user.name) else user.name)
-            }
+            CheckboxRow(
+                text = if (isMe) stringResource(R.string.name_you, user.name) else user.name,
+                checked = isMe || user.id in selected,
+                enabled = !isMe,
+                onCheckedChange = { checked -> onChange(if (checked) selected + user.id else selected - user.id) },
+            )
         }
+    }
 }
