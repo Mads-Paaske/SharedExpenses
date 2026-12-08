@@ -41,9 +41,9 @@ class ProfileViewModel(private val userRepository: UserRepository) : ViewModel()
     val notificationLevel: StateFlow<NotificationLevel> = userRepository.notificationLevel
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotificationLevel.ALL)
 
-    fun updateProfile(name: String, email: String, phone: String, onDone: () -> Unit) {
+    fun updateProfile(name: String, phone: String, onDone: () -> Unit) {
         viewModelScope.launch {
-            userRepository.updateProfile(name, email, phone)
+            userRepository.updateProfile(name, phone)
             onDone()
         }
     }
@@ -86,10 +86,9 @@ fun EditProfileScreen(
     val loaded by profileViewModel.user.collectAsStateWithLifecycle()
     val user = loaded ?: return
     var name by rememberSaveable { mutableStateOf(user.name) }
-    var email by rememberSaveable { mutableStateOf(user.email) }
     var phone by rememberSaveable { mutableStateOf(user.phone) }
 
-    val fieldErrors = validateProfile(name, email, phone)
+    val fieldErrors = validateProfile(name, user.email, phone)
 
     AppScreen(
         title = stringResource(R.string.edit_profile),
@@ -97,7 +96,7 @@ fun EditProfileScreen(
         bottomButton = {
             PrimaryButton(
                 stringResource(R.string.save_changes),
-                { if (!fieldErrors.any) profileViewModel.updateProfile(name, email, phone, onBack) },
+                { if (!fieldErrors.any) profileViewModel.updateProfile(name, phone, onBack) },
                 enabled = !fieldErrors.any,
             )
         },
@@ -105,8 +104,8 @@ fun EditProfileScreen(
         // Inline validation (S-16): errors show while typing, since the fields start filled in.
         FormField(name, { name = it }, stringResource(R.string.field_name),
             error = if (fieldErrors.name) stringResource(R.string.error_name) else null)
-        FormField(email, { email = it }, stringResource(R.string.field_email),
-            error = if (fieldErrors.email) stringResource(R.string.error_email) else null, keyboardType = KeyboardType.Email)
+        // The email is the login (Firebase Authentication), so it is shown but not edited here.
+        FormField(user.email, {}, stringResource(R.string.field_email), enabled = false)
         FormField(phone, { phone = it }, stringResource(R.string.field_phone),
             error = if (fieldErrors.phone) stringResource(R.string.error_phone) else null, keyboardType = KeyboardType.Phone)
     }

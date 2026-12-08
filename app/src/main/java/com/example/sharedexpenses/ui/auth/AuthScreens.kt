@@ -13,7 +13,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.sharedexpenses.R
-import com.example.sharedexpenses.SeedData
 import com.example.sharedexpenses.ui.AppViewModelProvider
 import com.example.sharedexpenses.domain.Validation
 import com.example.sharedexpenses.domain.validateProfile
@@ -33,7 +32,6 @@ fun WelcomeScreen(onCreateAccount: () -> Unit, onLogIn: () -> Unit) {
         Text(stringResource(R.string.welcome_headline), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.welcome_body))
         SecondaryButton(stringResource(R.string.create_account), onCreateAccount)
-        Text(stringResource(R.string.demo_mock_note), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -48,9 +46,8 @@ fun LoginScreen(
     onLoggedIn: () -> Unit,
     authViewModel: AuthViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
-    // Pre-filled with the demo account so the app is quick to demo (NF06).
-    var email by rememberSaveable { mutableStateOf(SeedData.alex.email) }
-    var password by rememberSaveable { mutableStateOf(SeedData.DEMO_PASSWORD) }
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
     var showErrors by rememberSaveable { mutableStateOf(false) }
     val error by authViewModel.error.collectAsStateWithLifecycle()
     val wrongLogin = error == AuthError.WRONG_LOGIN
@@ -79,12 +76,12 @@ fun LoginScreen(
             error = when {
                 showErrors && password.isEmpty() -> stringResource(R.string.error_password_empty)
                 wrongLogin -> stringResource(R.string.error_wrong_login)
+                error == AuthError.NO_CONNECTION -> stringResource(R.string.error_no_connection)
                 else -> null
             },
             isPassword = true,
         )
         SecondaryButton(stringResource(R.string.create_account), onCreateAccount)
-        Text(stringResource(R.string.demo_auth_note), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -136,9 +133,13 @@ fun RegisterScreen(
         )
         FormField(
             password, { password = it }, stringResource(R.string.field_password),
-            error = if (showErrors && fieldErrors.password) {
-                stringResource(R.string.error_password_short, Validation.MIN_PASSWORD_LENGTH)
-            } else null,
+            error = when {
+                showErrors && fieldErrors.password ->
+                    stringResource(R.string.error_password_short, Validation.MIN_PASSWORD_LENGTH)
+                error == AuthError.NO_CONNECTION -> stringResource(R.string.error_no_connection)
+                error == AuthError.INVALID_FIELDS -> stringResource(R.string.error_register_rejected)
+                else -> null
+            },
             isPassword = true,
         )
     }

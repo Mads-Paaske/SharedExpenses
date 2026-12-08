@@ -8,7 +8,7 @@ import com.example.sharedexpenses.data.local.OutboxDao
 import com.example.sharedexpenses.data.local.OutboxEntity
 import com.example.sharedexpenses.data.local.SyncStatus
 import com.example.sharedexpenses.data.local.updatesExpenseStatus
-import com.example.sharedexpenses.data.remote.FakeRemoteApi
+import com.example.sharedexpenses.data.remote.RemoteApi
 import java.io.IOException
 
 interface SyncListener {
@@ -27,7 +27,7 @@ class SyncEngine(
     private val outboxDao: OutboxDao,
     private val expenseDao: ExpenseDao,
     private val activityDao: ActivityDao,
-    private val api: FakeRemoteApi,
+    private val api: RemoteApi,
     private val listener: SyncListener,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {

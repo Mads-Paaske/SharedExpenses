@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "475655962414",
+    "project_id": "shared-expenses-a1ca0",
+    "storage_bucket": "shared-expenses-a1ca0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:475655962414:android:6684973b8b1f9664dc44bf",
+        "android_client_info": {
+          "package_name": "com.example.sharedexpenses"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAhNieZ2fW1-lVdcFH5imHlJ59lF6Jq7Ls"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

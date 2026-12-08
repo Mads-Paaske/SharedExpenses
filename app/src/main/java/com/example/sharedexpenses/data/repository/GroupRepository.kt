@@ -157,7 +157,7 @@ class GroupRepository(
         val old = expenseDao.get(expenseId) ?: return
         expenseDao.delete(expenseId)
         activity(ActivityKind.EXPENSE_DELETED, old.groupId, groupName(old.groupId), actor.name, old.title, old.amountOre)
-        sync.enqueue(RequestType.DELETE_EXPENSE, expenseId, old.title, old.amountOre)
+        sync.enqueue(RequestType.DELETE_EXPENSE, expenseId, old.title, old.amountOre, groupId = old.groupId)
     }
 
     /**
