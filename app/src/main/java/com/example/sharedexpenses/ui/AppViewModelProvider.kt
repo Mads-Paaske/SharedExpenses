@@ -37,10 +37,16 @@ object AppViewModelProvider {
             )
         }
         initializer {
-            AddExpenseViewModel(createSavedStateHandle(), app().container.groupRepository, app().container.userRepository)
+            AddExpenseViewModel(
+                createSavedStateHandle(), app().container.groupRepository,
+                app().container.userRepository, app().container.receiptStorage,
+            )
         }
         initializer {
-            ExpenseViewModel(createSavedStateHandle(), app().container.groupRepository, app().container.syncRepository)
+            ExpenseViewModel(
+                createSavedStateHandle(), app().container.groupRepository,
+                app().container.userRepository, app().container.syncRepository,
+            )
         }
         initializer {
             ReminderViewModel(

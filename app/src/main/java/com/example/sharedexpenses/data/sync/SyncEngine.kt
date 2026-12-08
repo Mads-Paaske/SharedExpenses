@@ -6,8 +6,8 @@ import com.example.sharedexpenses.data.local.ActivityKind
 import com.example.sharedexpenses.data.local.ExpenseDao
 import com.example.sharedexpenses.data.local.OutboxDao
 import com.example.sharedexpenses.data.local.OutboxEntity
-import com.example.sharedexpenses.data.local.RequestType
 import com.example.sharedexpenses.data.local.SyncStatus
+import com.example.sharedexpenses.data.local.updatesExpenseStatus
 import com.example.sharedexpenses.data.remote.FakeRemoteApi
 import java.io.IOException
 
@@ -41,7 +41,7 @@ class SyncEngine(
             } catch (e: IOException) {
                 allSent = false
                 outboxDao.update(request.copy(status = SyncStatus.FAILED, attempts = request.attempts + 1))
-                if (request.type == RequestType.ADD_EXPENSE) expenseDao.setStatus(request.refId, SyncStatus.FAILED)
+                if (request.type.updatesExpenseStatus) expenseDao.setStatus(request.refId, SyncStatus.FAILED)
             }
         }
         return allSent
@@ -49,7 +49,7 @@ class SyncEngine(
 
     private suspend fun onSuccess(request: OutboxEntity) {
         outboxDao.update(request.copy(status = SyncStatus.SYNCED))
-        if (request.type == RequestType.ADD_EXPENSE) expenseDao.setStatus(request.refId, SyncStatus.SYNCED)
+        if (request.type.updatesExpenseStatus) expenseDao.setStatus(request.refId, SyncStatus.SYNCED)
         listener.onRequestSynced(request)
         if (request.attempts > 0) {
             activityDao.insert(

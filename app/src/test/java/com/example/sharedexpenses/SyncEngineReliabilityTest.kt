@@ -89,6 +89,44 @@ class SyncEngineReliabilityTest {
         assertEquals(ActivityKind.SYNC_COMPLETE, activity.items.single().kind)
     }
 
+    @Test
+    fun editedExpense_followsItsRequestStatus() = runTest {
+        // An edit and a payment are expense changes too: they must show pending / failed / saved (NF04).
+        outbox.items.clear()
+        expenses.statuses["e1"] = SyncStatus.PENDING
+        expenses.statuses["p1"] = SyncStatus.PENDING
+        outbox.items += OutboxEntity(id = 2, type = RequestType.UPDATE_EXPENSE, refId = "e1", label = "Groceries", amountOre = 200_00, createdAt = 0)
+        outbox.items += OutboxEntity(id = 3, type = RequestType.RECORD_PAYMENT, refId = "p1", label = "Sam → Alex", amountOre = 50_00, createdAt = 0)
+
+        network.setSimulatedOffline(true)
+        engine.syncPending()
+        assertEquals(SyncStatus.FAILED, expenses.statuses["e1"])
+        assertEquals(SyncStatus.FAILED, expenses.statuses["p1"])
+
+        network.setSimulatedOffline(false)
+        assertTrue(engine.syncPending())
+        assertEquals(SyncStatus.SYNCED, expenses.statuses["e1"])
+        assertEquals(SyncStatus.SYNCED, expenses.statuses["p1"])
+        assertEquals(listOf("Groceries", "Sam → Alex"), notified.map { it.label })
+    }
+
+    @Test
+    fun deleteRequest_offline_isRetried_andDoesNotTouchOtherExpenses() = runTest {
+        outbox.items.clear()
+        expenses.statuses.remove("e1")
+        expenses.statuses["e2"] = SyncStatus.SYNCED
+        outbox.items += OutboxEntity(id = 4, type = RequestType.DELETE_EXPENSE, refId = "e1", label = "Dinner", amountOre = 300_00, createdAt = 0)
+
+        network.setSimulatedOffline(true)
+        assertFalse(engine.syncPending())
+        assertEquals(SyncStatus.FAILED, outbox.items.single().status)
+
+        network.setSimulatedOffline(false)
+        assertTrue(engine.syncPending())
+        assertEquals(SyncStatus.SYNCED, outbox.items.single().status)
+        assertEquals(mapOf("e2" to SyncStatus.SYNCED), expenses.statuses)
+    }
+
     // ---- fakes ----
 
     private class FakeNetwork : NetworkMonitor {
@@ -117,6 +155,9 @@ class SyncEngineReliabilityTest {
         override fun observeAllShares(): Flow<List<ExpenseShareEntity>> = flowOf(emptyList())
         override suspend fun insertShares(shares: List<ExpenseShareEntity>) {}
         override suspend fun upsert(expense: ExpenseEntity) {}
+        override suspend fun get(id: String): ExpenseEntity? = null
+        override suspend fun deleteShares(expenseId: String) {}
+        override suspend fun deleteExpense(id: String) { statuses.remove(id) }
     }
 
     private class FakeActivityDao : ActivityDao {

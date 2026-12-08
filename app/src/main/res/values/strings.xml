@@ -40,7 +40,11 @@
     <string name="demo_auth_note">Demo authentication - no real credentials. Demo account: alex@example.com / password</string>
     <string name="create_profile">Create profile</string>
     <string name="error_wrong_login">Wrong email or password.</string>
-    <string name="error_missing_fields">Name, email and password are required.</string>
+    <string name="error_name">Enter your name (at least 2 characters).</string>
+    <string name="error_email">Enter a valid email, e.g. name@example.com.</string>
+    <string name="error_phone">Enter a valid phone number (8–15 digits).</string>
+    <string name="error_password_short">Use at least %1$d characters.</string>
+    <string name="error_password_empty">Enter your password.</string>
     <string name="error_email_taken">An account with this email already exists.</string>
 
     <!-- Bottom bar -->
@@ -121,11 +125,15 @@
     <string name="select_one_participant">Select at least one participant.</string>
     <string name="attach_receipt">Attach receipt</string>
     <string name="receipt_preview">Receipt preview</string>
-    <string name="mock_receipt_image">[Mock receipt image]</string>
     <string name="no_receipt">No receipt attached</string>
-    <string name="no_camera_note">No camera or real upload in this demo.</string>
-    <string name="use_mock_receipt">Use mock receipt</string>
     <string name="remove_receipt">Remove receipt</string>
+    <string name="choose_photo">Choose photo</string>
+    <string name="choose_other_photo">Choose another photo</string>
+    <string name="confirm_receipt">Use this receipt</string>
+    <string name="loading_receipt">Loading receipt…</string>
+    <string name="receipt_missing">The receipt image could not be loaded.</string>
+    <string name="receipt_stored_note">The photo is saved on this device, so it is also available offline.</string>
+    <string name="edit_expense">Edit expense</string>
 
     <!-- Expense status (lo-fi 19, 23, 24, 25) -->
     <string name="expense_pending">Expense pending</string>
@@ -156,6 +164,33 @@
     <string name="receipt">Receipt</string>
     <string name="back_to_history">Back to history</string>
     <string name="saved_members_notified">Saved · Members notified</string>
+    <string name="payment_details">Payment details</string>
+    <string name="delete_expense">Delete expense</string>
+    <string name="delete_payment">Delete payment</string>
+    <string name="delete_expense_q">Delete this expense?</string>
+    <string name="delete_payment_q">Delete this payment?</string>
+    <string name="delete_expense_body">%1$s will be removed for everyone in the group and the balances will be recalculated.</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- Payments / settle up (F12, S-08) -->
+    <string name="payment_label">%1$s paid %2$s</string>
+    <string name="payment_sub">Payment · %1$s</string>
+    <string name="payment_activity">Payment activity</string>
+    <string name="no_payments">No payments yet.</string>
+    <string name="mark_paid">Mark as paid</string>
+    <string name="mark_received">Mark as received</string>
+    <string name="record_payment">Record payment</string>
+    <string name="record_payment_q">Record payment?</string>
+    <string name="record_payment_body">%1$s paid %2$s %3$s. This is added to the payment activity and the balances are updated once it is synced.</string>
+
+    <!-- Remove members (S-07) -->
+    <plurals name="remove_members_q">
+        <item quantity="one">Remove %d member?</item>
+        <item quantity="other">Remove %d members?</item>
+    </plurals>
+    <string name="remove_members_body">%1$s will be removed from the group. Their existing expenses stay in the history.</string>
+    <string name="remove">Remove</string>
 
     <!-- Balances (lo-fi 12) -->
     <string name="balances_debts">Balances &amp; debts</string>
@@ -202,6 +237,9 @@
     <string name="activity_group_created">%1$s created %2$s</string>
     <string name="activity_members_updated">%1$s updated the members</string>
     <string name="activity_reminder_sent">%1$s reminded %2$s</string>
+    <string name="activity_expense_edited">%1$s edited %2$s</string>
+    <string name="activity_expense_deleted">%1$s deleted %2$s</string>
+    <string name="activity_payment_recorded">%1$s recorded a payment: %2$s</string>
     <string name="mock_activity_note">Activity from other members is mock data.</string>
 
     <!-- Profile (lo-fi 15, 16, 17) -->
@@ -225,4 +263,7 @@
     <string name="notif_expense_body">%1$s · %2$s was shared with the group.</string>
     <string name="notif_reminder_title">Reminder delivered</string>
     <string name="notif_reminder_body">%1$s was reminded about %2$s.</string>
+    <string name="notif_payment_title">Payment recorded</string>
+    <string name="notif_payment_body">%1$s · %2$s was shared with the group.</string>
+    <string name="notif_synced_body_payment">Your previously failed payment (%1$s, %2$s) synced successfully.</string>
 </resources>

@@ -1,26 +1,24 @@
 package com.example.sharedexpenses.ui.auth
 
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.sharedexpenses.R
 import com.example.sharedexpenses.SeedData
 import com.example.sharedexpenses.ui.AppViewModelProvider
+import com.example.sharedexpenses.domain.Validation
+import com.example.sharedexpenses.domain.validateProfile
 import com.example.sharedexpenses.ui.components.AppScreen
+import com.example.sharedexpenses.ui.components.FormField
 import com.example.sharedexpenses.ui.components.PrimaryButton
 import com.example.sharedexpenses.ui.components.SecondaryButton
 import com.example.sharedexpenses.ui.theme.SharedExpensesTheme
@@ -39,7 +37,10 @@ fun WelcomeScreen(onCreateAccount: () -> Unit, onLogIn: () -> Unit) {
     }
 }
 
-/** Lo-fi 02. Form values use rememberSaveable so they survive rotation (Lecture 8). */
+/**
+ * Lo-fi 02. Form values use rememberSaveable so they survive rotation (Lecture 8).
+ * Inline validation (S-02): after the first tap on "Log in" each field shows its own error.
+ */
 @Composable
 fun LoginScreen(
     onBack: () -> Unit,
@@ -50,35 +51,44 @@ fun LoginScreen(
     // Pre-filled with the demo account so the app is quick to demo (NF06).
     var email by rememberSaveable { mutableStateOf(SeedData.alex.email) }
     var password by rememberSaveable { mutableStateOf(SeedData.DEMO_PASSWORD) }
+    var showErrors by rememberSaveable { mutableStateOf(false) }
     val error by authViewModel.error.collectAsStateWithLifecycle()
+    val wrongLogin = error == AuthError.WRONG_LOGIN
 
     AppScreen(
         title = stringResource(R.string.log_in),
         onBack = onBack,
         bottomButton = {
-            PrimaryButton(stringResource(R.string.log_in), onClick = { authViewModel.logIn(email, password, onLoggedIn) })
+            PrimaryButton(stringResource(R.string.log_in), onClick = {
+                showErrors = true
+                authViewModel.logIn(email, password, onLoggedIn)
+            })
         },
     ) {
-        OutlinedTextField(
-            value = email, onValueChange = { email = it; authViewModel.clearError() },
-            label = { Text(stringResource(R.string.field_email)) }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier.fillMaxWidth(),
+        FormField(
+            email, { email = it; authViewModel.clearError() }, stringResource(R.string.field_email),
+            error = when {
+                showErrors && !Validation.isValidEmail(email) -> stringResource(R.string.error_email)
+                wrongLogin -> ""
+                else -> null
+            },
+            keyboardType = KeyboardType.Email,
         )
-        OutlinedTextField(
-            value = password, onValueChange = { password = it; authViewModel.clearError() },
-            label = { Text(stringResource(R.string.field_password)) }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth(),
+        FormField(
+            password, { password = it; authViewModel.clearError() }, stringResource(R.string.field_password),
+            error = when {
+                showErrors && password.isEmpty() -> stringResource(R.string.error_password_empty)
+                wrongLogin -> stringResource(R.string.error_wrong_login)
+                else -> null
+            },
+            isPassword = true,
         )
-        if (error != null) Text(authErrorText(error!!), color = MaterialTheme.colorScheme.error)
         SecondaryButton(stringResource(R.string.create_account), onCreateAccount)
         Text(stringResource(R.string.demo_auth_note), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** Lo-fi 03 (F01: name and contact details). */
+/** Lo-fi 03 (F01: name and contact details) with inline validation (S-03). */
 @Composable
 fun RegisterScreen(
     onBack: () -> Unit,
@@ -89,7 +99,9 @@ fun RegisterScreen(
     var email by rememberSaveable { mutableStateOf("") }
     var phone by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    var showErrors by rememberSaveable { mutableStateOf(false) }
     val error by authViewModel.error.collectAsStateWithLifecycle()
+    val fieldErrors = validateProfile(name, email, phone, password)
 
     AppScreen(
         title = stringResource(R.string.create_profile),
@@ -97,32 +109,39 @@ fun RegisterScreen(
         bottomButton = {
             PrimaryButton(
                 stringResource(R.string.create_profile),
-                onClick = { authViewModel.register(name, email, phone, password, onRegistered) },
+                onClick = {
+                    showErrors = true
+                    if (!fieldErrors.any) authViewModel.register(name, email, phone, password, onRegistered)
+                },
             )
         },
     ) {
-        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.field_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(
-            email, { email = it }, label = { Text(stringResource(R.string.field_email)) }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth(),
+        FormField(
+            name, { name = it }, stringResource(R.string.field_name),
+            error = if (showErrors && fieldErrors.name) stringResource(R.string.error_name) else null,
         )
-        OutlinedTextField(
-            phone, { phone = it }, label = { Text(stringResource(R.string.field_phone)) }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth(),
+        FormField(
+            email, { email = it; authViewModel.clearError() }, stringResource(R.string.field_email),
+            error = when {
+                showErrors && fieldErrors.email -> stringResource(R.string.error_email)
+                error == AuthError.EMAIL_TAKEN -> stringResource(R.string.error_email_taken)
+                else -> null
+            },
+            keyboardType = KeyboardType.Email,
         )
-        OutlinedTextField(
-            password, { password = it }, label = { Text(stringResource(R.string.field_password)) }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+        FormField(
+            phone, { phone = it }, stringResource(R.string.field_phone),
+            error = if (showErrors && fieldErrors.phone) stringResource(R.string.error_phone) else null,
+            keyboardType = KeyboardType.Phone,
         )
-        if (error != null) Text(authErrorText(error!!), color = MaterialTheme.colorScheme.error)
+        FormField(
+            password, { password = it }, stringResource(R.string.field_password),
+            error = if (showErrors && fieldErrors.password) {
+                stringResource(R.string.error_password_short, Validation.MIN_PASSWORD_LENGTH)
+            } else null,
+            isPassword = true,
+        )
     }
-}
-
-@Composable
-private fun authErrorText(error: AuthError) = when (error) {
-    AuthError.WRONG_LOGIN -> stringResource(R.string.error_wrong_login)
-    AuthError.MISSING_FIELDS -> stringResource(R.string.error_missing_fields)
-    AuthError.EMAIL_TAKEN -> stringResource(R.string.error_email_taken)
 }
 
 @Preview(showBackground = true)

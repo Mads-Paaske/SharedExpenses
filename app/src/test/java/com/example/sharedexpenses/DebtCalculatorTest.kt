@@ -3,6 +3,8 @@ package com.example.sharedexpenses
 import com.example.sharedexpenses.domain.DebtCalculator
 import com.example.sharedexpenses.domain.ExpenseSplit
 import com.example.sharedexpenses.domain.Settlement
+import com.example.sharedexpenses.ui.formatAmountInput
+import com.example.sharedexpenses.ui.parseDkk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -74,5 +76,36 @@ class DebtCalculatorTest {
         }
         assertTrue(after.values.all { it == 0L })
         assertTrue(settlements.size <= net.size - 1)
+    }
+
+    @Test
+    fun recordedPayment_settlesTheDebt() {
+        // A payment is stored as an expense the debtor paid and only the creditor shares (GroupRepository.recordPayment).
+        val everyone = listOf("alex", "sam", "mia")
+        val dinner = ExpenseSplit("alex", 300_00, DebtCalculator.splitEvenly(300_00, everyone))
+        val taxi = ExpenseSplit("sam", 120_00, DebtCalculator.splitEvenly(120_00, everyone))
+        val samPaysAlex = ExpenseSplit("sam", 20_00, mapOf("alex" to 20_00))
+
+        val settlements = DebtCalculator.settle(DebtCalculator.netBalances(listOf(dinner, taxi, samPaysAlex)))
+
+        assertEquals(listOf(Settlement("mia", "alex", 140_00)), settlements)
+    }
+
+    @Test
+    fun editedAndDeletedExpenses_areRecalculatedFromWhatIsLeft() {
+        val everyone = listOf("alex", "sam", "mia")
+        val dinnerEdited = ExpenseSplit("alex", 150_00, DebtCalculator.splitEvenly(150_00, everyone))
+        // Taxi deleted: only the edited dinner is left.
+        val net = DebtCalculator.netBalances(listOf(dinnerEdited))
+        assertEquals(mapOf("alex" to 100_00L, "sam" to -50_00L, "mia" to -50_00L), net)
+
+        assertTrue(DebtCalculator.settle(DebtCalculator.netBalances(emptyList())).isEmpty())
+    }
+
+    @Test
+    fun amountShownWhenEditing_isParsedBackToTheSameAmount() {
+        for (ore in listOf(300_00L, 75_50L, 1L, 12_345_05L)) {
+            assertEquals(ore, parseDkk(formatAmountInput(ore)))
+        }
     }
 }

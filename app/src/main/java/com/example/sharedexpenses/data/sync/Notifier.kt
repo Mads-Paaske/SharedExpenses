@@ -38,7 +38,9 @@ class Notifier(private val context: Context, private val prefs: PreferencesStore
 
     /** NF05: always shown, notification settings only apply to group activity (lo-fi screen 17). */
     override suspend fun onPreviouslyFailedRequestSynced(request: OutboxEntity) {
-        val text = if (request.amountOre > 0) {
+        val text = if (request.type == RequestType.RECORD_PAYMENT) {
+            context.getString(R.string.notif_synced_body_payment, request.label, formatDkk(request.amountOre))
+        } else if (request.amountOre > 0) {
             context.getString(R.string.notif_synced_body_amount, request.label, formatDkk(request.amountOre))
         } else {
             context.getString(R.string.notif_synced_body, request.label)
@@ -57,6 +59,11 @@ class Notifier(private val context: Context, private val prefs: PreferencesStore
                 level, mentionsYou = false,
                 title = context.getString(R.string.notif_expense_title),
                 text = context.getString(R.string.notif_expense_body, request.label, formatDkk(request.amountOre)),
+            )
+            RequestType.RECORD_PAYMENT -> groupActivity(
+                level, mentionsYou = true,
+                title = context.getString(R.string.notif_payment_title),
+                text = context.getString(R.string.notif_payment_body, request.label, formatDkk(request.amountOre)),
             )
             RequestType.SEND_REMINDER -> groupActivity(
                 level, mentionsYou = true,

@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -23,7 +24,10 @@ import com.example.sharedexpenses.R
 import com.example.sharedexpenses.data.local.SyncStatus
 import com.example.sharedexpenses.data.local.UserEntity
 import com.example.sharedexpenses.ui.AppViewModelProvider
+import com.example.sharedexpenses.domain.ExpenseItem
+import com.example.sharedexpenses.domain.Settlement
 import com.example.sharedexpenses.ui.components.AppScreen
+import com.example.sharedexpenses.ui.components.ConfirmDialog
 import com.example.sharedexpenses.ui.components.InfoCard
 import com.example.sharedexpenses.ui.components.NavRow
 import com.example.sharedexpenses.ui.components.PrimaryButton
@@ -71,22 +75,13 @@ fun GroupOverviewScreen(
         SectionLabel(stringResource(R.string.recent_expenses))
         group.expenses.take(5).forEach { expense ->
             TextButton(onClick = { onExpenseClick(expense.id) }, modifier = Modifier.fillMaxWidth()) {
-                ValueRow(
-                    label = expense.title,
-                    value = formatDkk(expense.amountOre),
-                    sub = stringResource(
-                        R.string.expense_sub,
-                        expense.payer?.name ?: "?",
-                        pluralStringResource(R.plurals.people_count, expense.shares.size, expense.shares.size),
-                        syncStatusText(expense.syncStatus),
-                    ),
-                )
+                ValueRow(label = expenseLabel(expense), value = formatDkk(expense.amountOre), sub = expenseSub(expense))
             }
         }
     }
 }
 
-/** Lo-fi 08 - Expense list / transaction history. */
+/** Lo-fi 08 - Expense list / transaction history, with payments in their own section. */
 @Composable
 fun ExpensesScreen(
     onBack: () -> Unit,
@@ -96,6 +91,7 @@ fun ExpensesScreen(
 ) {
     val detail by groupViewModel.group.collectAsStateWithLifecycle()
     val group = detail ?: return
+    val (payments, expenses) = group.expenses.partition { it.isPayment }
 
     AppScreen(
         title = stringResource(R.string.expenses_history),
@@ -103,24 +99,46 @@ fun ExpensesScreen(
         bottomButton = { PrimaryButton(stringResource(R.string.add_expense_button), onAddExpense) },
     ) {
         Text(stringResource(R.string.all_activity_in, group.group.name), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (group.expenses.isEmpty()) Text(stringResource(R.string.no_expenses))
-        group.expenses.forEach { expense ->
-            SecondaryButton(
-                text = stringResource(R.string.title_amount, expense.title, formatDkk(expense.amountOre)),
-                onClick = { onExpenseClick(expense.id) },
-            )
-            Text(
-                stringResource(
-                    R.string.expense_sub,
-                    expense.payer?.name ?: "?",
-                    pluralStringResource(R.plurals.people_count, expense.shares.size, expense.shares.size),
-                    syncStatusText(expense.syncStatus),
-                ),
-                color = syncStatusColor(expense.syncStatus),
-            )
-        }
+        if (expenses.isEmpty()) Text(stringResource(R.string.no_expenses))
+        expenses.forEach { ExpenseListItem(it, onExpenseClick) }
+        SectionLabel(stringResource(R.string.payment_activity))
+        if (payments.isEmpty()) Text(stringResource(R.string.no_payments))
+        payments.forEach { ExpenseListItem(it, onExpenseClick) }
     }
 }
+
+@Composable
+private fun ExpenseListItem(expense: ExpenseItem, onClick: (String) -> Unit) {
+    SecondaryButton(
+        text = if (expense.isPayment) {
+            stringResource(R.string.title_amount, expenseLabel(expense), formatDkk(expense.amountOre))
+        } else {
+            stringResource(R.string.title_amount, expense.title, formatDkk(expense.amountOre))
+        },
+        onClick = { onClick(expense.id) },
+    )
+    Text(expenseSub(expense), color = syncStatusColor(expense.syncStatus))
+}
+
+/** "Dinner" for an expense, "Sam paid Alex" for a payment. */
+@Composable
+private fun expenseLabel(expense: ExpenseItem): String =
+    if (expense.isPayment) {
+        stringResource(R.string.payment_label, expense.payer?.name ?: "?", expense.receiverId?.let { expense.shareNames[it] } ?: "?")
+    } else expense.title
+
+@Composable
+private fun expenseSub(expense: ExpenseItem): String =
+    if (expense.isPayment) {
+        stringResource(R.string.payment_sub, syncStatusText(expense.syncStatus))
+    } else {
+        stringResource(
+            R.string.expense_sub,
+            expense.payer?.name ?: "?",
+            pluralStringResource(R.plurals.people_count, expense.shares.size, expense.shares.size),
+            syncStatusText(expense.syncStatus),
+        )
+    }
 
 /** Lo-fi 12 - Balances & debts (F11). */
 @Composable
@@ -135,6 +153,8 @@ fun BalancesScreen(
     val owedToMe = group.settlements.filter { it.toId == me }
     val iOwe = group.settlements.filter { it.fromId == me }
     val unsynced = group.expenses.count { it.syncStatus != SyncStatus.SYNCED }
+    // The settlement the user is about to mark as paid (confirmation dialog).
+    var confirmPayment by remember { mutableStateOf<Settlement?>(null) }
 
     AppScreen(title = stringResource(R.string.balances_debts), onBack = onBack) {
         InfoCard(title = stringResource(R.string.your_position)) {
@@ -151,11 +171,17 @@ fun BalancesScreen(
         if (group.settlements.isEmpty()) Text(stringResource(R.string.everyone_settled))
         group.settlements.forEach { s ->
             when {
-                s.toId == me -> SecondaryButton(
-                    text = stringResource(R.string.owes_you_remind, group.memberName(s.fromId), formatDkk(s.amountOre)),
-                    onClick = { onRemind(s.fromId) },
-                )
-                s.fromId == me -> Text(stringResource(R.string.you_owe_person, group.memberName(s.toId), formatDkk(s.amountOre)))
+                s.toId == me -> {
+                    SecondaryButton(
+                        text = stringResource(R.string.owes_you_remind, group.memberName(s.fromId), formatDkk(s.amountOre)),
+                        onClick = { onRemind(s.fromId) },
+                    )
+                    TextButton(onClick = { confirmPayment = s }) { Text(stringResource(R.string.mark_received)) }
+                }
+                s.fromId == me -> {
+                    Text(stringResource(R.string.you_owe_person, group.memberName(s.toId), formatDkk(s.amountOre)))
+                    SecondaryButton(stringResource(R.string.mark_paid), { confirmPayment = s })
+                }
                 else -> Text(
                     stringResource(R.string.person_owes_person, group.memberName(s.fromId), group.memberName(s.toId), formatDkk(s.amountOre)),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -175,6 +201,21 @@ fun BalancesScreen(
                 )
             }
         }
+    }
+
+    confirmPayment?.let { s ->
+        ConfirmDialog(
+            title = stringResource(R.string.record_payment_q),
+            text = stringResource(
+                R.string.record_payment_body, group.memberName(s.fromId), group.memberName(s.toId), formatDkk(s.amountOre),
+            ),
+            confirmText = stringResource(R.string.record_payment),
+            onConfirm = {
+                groupViewModel.recordPayment(s.fromId, s.toId, s.amountOre)
+                confirmPayment = null
+            },
+            onDismiss = { confirmPayment = null },
+        )
     }
 }
 
@@ -270,15 +311,36 @@ fun MembersScreen(
     LaunchedEffect(detail) {
         if (selected == null && detail != null) selected = detail!!.members.map { it.id }
     }
+    var confirmRemove by rememberSaveable { mutableStateOf(false) }
     val current = selected ?: return
+    val group = detail ?: return
+    // S-07: removing members needs a confirmation; only adding does not.
+    val removed = group.members.filter { it.id != me && it.id !in current }
 
     AppScreen(
         title = stringResource(R.string.group_members),
         onBack = onBack,
-        bottomButton = { PrimaryButton(stringResource(R.string.save_members), { groupViewModel.saveMembers(current, onBack) }) },
+        bottomButton = {
+            PrimaryButton(stringResource(R.string.save_members), {
+                if (removed.isEmpty()) groupViewModel.saveMembers(current, onBack) else confirmRemove = true
+            })
+        },
     ) {
         MemberPicker(users = users, me = me, selected = current, onChange = { selected = it })
         Text(stringResource(R.string.remove_member_note), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+    if (confirmRemove) {
+        ConfirmDialog(
+            title = pluralStringResource(R.plurals.remove_members_q, removed.size, removed.size),
+            text = stringResource(R.string.remove_members_body, removed.joinToString { it.name }),
+            confirmText = stringResource(R.string.remove),
+            onConfirm = {
+                confirmRemove = false
+                groupViewModel.saveMembers(current, onBack)
+            },
+            onDismiss = { confirmRemove = false },
+        )
     }
 }
 

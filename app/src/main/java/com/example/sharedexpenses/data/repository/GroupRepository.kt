@@ -117,24 +117,75 @@ class GroupRepository(
         amountOre: Long,
         payerId: String,
         shares: Map<String, Long>,
-        hasReceipt: Boolean,
+        receiptPath: String?,
         actor: UserEntity,
     ): String {
         val id = UUID.randomUUID().toString()
-        val expense = ExpenseEntity(id, groupId, title, amountOre, payerId, hasReceipt, System.currentTimeMillis(), SyncStatus.PENDING)
-        expenseDao.insertWithShares(expense, shares.map { (userId, share) -> ExpenseShareEntity(id, userId, share) })
-        val groupName = groupDao.get(groupId)?.name ?: ""
-        activity(ActivityKind.EXPENSE_ADDED, groupId, groupName, actor.name, title, amountOre)
+        val expense = ExpenseEntity(id, groupId, title, amountOre, payerId, receiptPath, System.currentTimeMillis(), SyncStatus.PENDING)
+        expenseDao.insertWithShares(expense, shares.toShareRows(id))
+        activity(ActivityKind.EXPENSE_ADDED, groupId, groupName(groupId), actor.name, title, amountOre)
         sync.enqueue(RequestType.ADD_EXPENSE, id, title, amountOre)
+        return id
+    }
+
+    /**
+     * F10: edit an expense. It goes back to PENDING, so balances use the new numbers once the server has them.
+     * The old split is replaced. Payments cannot be edited (delete and record again instead).
+     */
+    suspend fun updateExpense(
+        expenseId: String,
+        title: String,
+        amountOre: Long,
+        payerId: String,
+        shares: Map<String, Long>,
+        receiptPath: String?,
+        actor: UserEntity,
+    ) {
+        val old = expenseDao.get(expenseId) ?: return
+        if (old.isPayment) return
+        val updated = old.copy(
+            title = title, amountOre = amountOre, payerId = payerId,
+            receiptPath = receiptPath, syncStatus = SyncStatus.PENDING,
+        )
+        expenseDao.replaceWithShares(updated, shares.toShareRows(expenseId))
+        activity(ActivityKind.EXPENSE_EDITED, old.groupId, groupName(old.groupId), actor.name, title, amountOre)
+        sync.enqueue(RequestType.UPDATE_EXPENSE, expenseId, title, amountOre)
+    }
+
+    /** F10: remove an expense (or a payment). Balances are recalculated from the remaining rows. */
+    suspend fun deleteExpense(expenseId: String, actor: UserEntity) {
+        val old = expenseDao.get(expenseId) ?: return
+        expenseDao.delete(expenseId)
+        activity(ActivityKind.EXPENSE_DELETED, old.groupId, groupName(old.groupId), actor.name, old.title, old.amountOre)
+        sync.enqueue(RequestType.DELETE_EXPENSE, expenseId, old.title, old.amountOre)
+    }
+
+    /**
+     * F12 "payment": [from] paid [to] back. Stored as an expense that [from] paid and only [to] shares,
+     * so the debt calculation needs no special case: from +amount, to -amount.
+     */
+    suspend fun recordPayment(groupId: String, from: UserEntity, to: UserEntity, amountOre: Long, actor: UserEntity): String {
+        val id = UUID.randomUUID().toString()
+        val label = "${from.name} → ${to.name}"
+        val payment = ExpenseEntity(
+            id, groupId, label, amountOre, from.id, null, System.currentTimeMillis(), SyncStatus.PENDING, isPayment = true,
+        )
+        expenseDao.insertWithShares(payment, listOf(ExpenseShareEntity(id, to.id, amountOre)))
+        activity(ActivityKind.PAYMENT_RECORDED, groupId, groupName(groupId), actor.name, label, amountOre)
+        sync.enqueue(RequestType.RECORD_PAYMENT, id, label, amountOre)
         return id
     }
 
     /** F13. Returns the outbox id so the screen can show pending / sent / failed. */
     suspend fun sendReminder(groupId: String, to: UserEntity, amountOre: Long, actor: UserEntity): Long {
-        val groupName = groupDao.get(groupId)?.name ?: ""
-        activity(ActivityKind.REMINDER_SENT, groupId, groupName, actor.name, to.name, amountOre)
+        activity(ActivityKind.REMINDER_SENT, groupId, groupName(groupId), actor.name, to.name, amountOre)
         return sync.enqueue(RequestType.SEND_REMINDER, to.id, to.name, amountOre)
     }
+
+    private suspend fun groupName(groupId: String): String = groupDao.get(groupId)?.name ?: ""
+
+    private fun Map<String, Long>.toShareRows(expenseId: String) =
+        map { (userId, share) -> ExpenseShareEntity(expenseId, userId, share) }
 
     private suspend fun activity(kind: ActivityKind, groupId: String?, groupName: String, actor: String, title: String, amountOre: Long) {
         activityDao.insert(ActivityEntity(0, kind, groupId, groupName, actor, title, amountOre, System.currentTimeMillis()))
@@ -144,6 +195,6 @@ class GroupRepository(
         id = id, groupId = groupId, title = title, amountOre = amountOre, payerId = payerId,
         payer = users.firstOrNull { it.id == payerId }, shares = shares,
         shareNames = users.filter { it.id in shares }.associate { it.id to it.name },
-        hasReceipt = hasReceipt, createdAt = createdAt, syncStatus = syncStatus,
+        receiptPath = receiptPath, createdAt = createdAt, syncStatus = syncStatus, isPayment = isPayment,
     )
 }

@@ -1,5 +1,8 @@
 package com.example.sharedexpenses.ui.expense
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
@@ -10,6 +13,9 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -21,15 +27,17 @@ import com.example.sharedexpenses.R
 import com.example.sharedexpenses.data.local.SyncStatus
 import com.example.sharedexpenses.ui.AppViewModelProvider
 import com.example.sharedexpenses.ui.components.AppScreen
+import com.example.sharedexpenses.ui.components.ConfirmDialog
 import com.example.sharedexpenses.ui.components.InfoCard
 import com.example.sharedexpenses.ui.components.PrimaryButton
+import com.example.sharedexpenses.ui.components.ReceiptImage
 import com.example.sharedexpenses.ui.components.SecondaryButton
 import com.example.sharedexpenses.ui.components.ValueRow
 import com.example.sharedexpenses.ui.components.syncStatusText
 import com.example.sharedexpenses.ui.formatDkk
 import com.example.sharedexpenses.ui.formatTime
 
-/** Lo-fi 09 / 26 / 27 - Add expense (F07). The ViewModel is passed in from the nested nav graph. */
+/** Lo-fi 09 / 26 / 27 - Add expense (F07), also used to edit one (F10). The ViewModel comes from the nested nav graph. */
 @Composable
 fun AddExpenseScreen(
     addExpenseViewModel: AddExpenseViewModel,
@@ -42,9 +50,14 @@ fun AddExpenseScreen(
     val state by addExpenseViewModel.uiState.collectAsStateWithLifecycle()
 
     AppScreen(
-        title = stringResource(R.string.add_expense),
+        title = stringResource(if (state.isEditing) R.string.edit_expense else R.string.add_expense),
         onBack = onBack,
-        bottomButton = { PrimaryButton(stringResource(R.string.save_expense), { addExpenseViewModel.save(onSaved) }) },
+        bottomButton = {
+            PrimaryButton(
+                stringResource(if (state.isEditing) R.string.save_changes else R.string.save_expense),
+                { addExpenseViewModel.save(onSaved) },
+            )
+        },
     ) {
         OutlinedTextField(
             state.title, addExpenseViewModel::setTitle,
@@ -69,7 +82,7 @@ fun AddExpenseScreen(
             onSplit,
         )
         SecondaryButton(
-            if (state.hasReceipt) stringResource(R.string.receipt_attached) else stringResource(R.string.attach_receipt_optional),
+            if (state.receiptPath != null) stringResource(R.string.receipt_attached) else stringResource(R.string.attach_receipt_optional),
             onAttachReceipt,
         )
         val amount = state.amountOre
@@ -136,52 +149,98 @@ fun SplitScreen(addExpenseViewModel: AddExpenseViewModel, onBack: () -> Unit) {
     }
 }
 
-/** Lo-fi 21 - Attach receipt (F08, optional - mock image only). */
+/** Lo-fi 21 - Attach receipt (F08). Uses the Android photo picker - no storage permission needed. */
 @Composable
 fun AttachReceiptScreen(addExpenseViewModel: AddExpenseViewModel, onBack: () -> Unit) {
     val state by addExpenseViewModel.uiState.collectAsStateWithLifecycle()
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) addExpenseViewModel.attachReceipt(uri)
+    }
+    val openPicker = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+
     AppScreen(
         title = stringResource(R.string.attach_receipt),
         onBack = onBack,
         bottomButton = {
-            PrimaryButton(stringResource(R.string.use_mock_receipt), { addExpenseViewModel.setReceipt(true); onBack() })
+            if (state.receiptPath != null) {
+                PrimaryButton(stringResource(R.string.confirm_receipt), onBack, enabled = !state.loadingReceipt)
+            } else {
+                PrimaryButton(stringResource(R.string.choose_photo), openPicker, enabled = !state.loadingReceipt)
+            }
         },
     ) {
         InfoCard(title = stringResource(R.string.receipt_preview)) {
-            Text(if (state.hasReceipt) stringResource(R.string.mock_receipt_image) else stringResource(R.string.no_receipt))
-            Text(stringResource(R.string.no_camera_note))
+            val path = state.receiptPath
+            when {
+                state.loadingReceipt -> Text(stringResource(R.string.loading_receipt))
+                path != null -> ReceiptImage(path)
+                else -> Text(stringResource(R.string.no_receipt))
+            }
         }
-        if (state.hasReceipt) SecondaryButton(stringResource(R.string.remove_receipt), { addExpenseViewModel.setReceipt(false) })
+        if (state.receiptPath != null) {
+            SecondaryButton(stringResource(R.string.choose_other_photo), openPicker)
+            SecondaryButton(stringResource(R.string.remove_receipt), addExpenseViewModel::removeReceipt)
+        }
+        Text(stringResource(R.string.receipt_stored_note), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** Lo-fi 11 - Expense details. */
+/** Lo-fi 11 - Expense details, with edit and delete (F10). Payments only have delete. */
 @Composable
 fun ExpenseDetailsScreen(
     onBack: () -> Unit,
+    onEdit: (groupId: String, expenseId: String) -> Unit,
     expenseViewModel: ExpenseViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val expense by expenseViewModel.expense.collectAsStateWithLifecycle()
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val item = expense ?: return
 
     AppScreen(
-        title = stringResource(R.string.expense_details),
+        title = stringResource(if (item.isPayment) R.string.payment_details else R.string.expense_details),
         onBack = onBack,
         bottomButton = { PrimaryButton(stringResource(R.string.back_to_history), onBack) },
     ) {
-        Text(stringResource(R.string.title_amount, item.title, formatDkk(item.amountOre)), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.paid_by_on, item.payer?.name ?: "?", formatTime(item.createdAt)))
-        InfoCard(title = stringResource(R.string.split_title)) {
-            item.shares.forEach { (userId, share) ->
-                ValueRow(item.shareNames[userId] ?: "?", formatDkk(share))
+        if (item.isPayment) {
+            Text(formatDkk(item.amountOre), style = MaterialTheme.typography.headlineSmall)
+            Text(
+                stringResource(
+                    R.string.payment_label, item.payer?.name ?: "?",
+                    item.receiverId?.let { item.shareNames[it] } ?: "?",
+                )
+            )
+            Text(formatTime(item.createdAt), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Text(stringResource(R.string.title_amount, item.title, formatDkk(item.amountOre)), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.paid_by_on, item.payer?.name ?: "?", formatTime(item.createdAt)))
+            InfoCard(title = stringResource(R.string.split_title)) {
+                item.shares.forEach { (userId, share) ->
+                    ValueRow(item.shareNames[userId] ?: "?", formatDkk(share))
+                }
             }
-        }
-        InfoCard(title = stringResource(R.string.receipt)) {
-            Text(if (item.hasReceipt) stringResource(R.string.mock_receipt_image) else stringResource(R.string.no_receipt))
+            InfoCard(title = stringResource(R.string.receipt)) {
+                val path = item.receiptPath
+                if (path != null) ReceiptImage(path) else Text(stringResource(R.string.no_receipt))
+            }
         }
         Text(
             if (item.syncStatus == SyncStatus.SYNCED) stringResource(R.string.saved_members_notified) else syncStatusText(item.syncStatus),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!item.isPayment) SecondaryButton(stringResource(R.string.edit_expense), { onEdit(item.groupId, item.id) })
+        SecondaryButton(
+            stringResource(if (item.isPayment) R.string.delete_payment else R.string.delete_expense),
+            { confirmDelete = true },
+        )
+    }
+
+    if (confirmDelete) {
+        ConfirmDialog(
+            title = stringResource(if (item.isPayment) R.string.delete_payment_q else R.string.delete_expense_q),
+            text = stringResource(R.string.delete_expense_body, if (item.isPayment) formatDkk(item.amountOre) else item.title),
+            confirmText = stringResource(R.string.delete),
+            onConfirm = { confirmDelete = false; expenseViewModel.delete(onBack) },
+            onDismiss = { confirmDelete = false },
         )
     }
 }

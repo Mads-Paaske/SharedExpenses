@@ -83,6 +83,9 @@ fun ActivityScreen(
 @Composable
 private fun activityText(item: ActivityEntity): String = when (item.kind) {
     ActivityKind.EXPENSE_ADDED -> stringResource(R.string.activity_expense_added, item.actorName, item.title)
+    ActivityKind.EXPENSE_EDITED -> stringResource(R.string.activity_expense_edited, item.actorName, item.title)
+    ActivityKind.EXPENSE_DELETED -> stringResource(R.string.activity_expense_deleted, item.actorName, item.title)
+    ActivityKind.PAYMENT_RECORDED -> stringResource(R.string.activity_payment_recorded, item.actorName, item.title)
     ActivityKind.GROUP_CREATED -> stringResource(R.string.activity_group_created, item.actorName, item.title)
     ActivityKind.MEMBERS_UPDATED -> stringResource(R.string.activity_members_updated, item.actorName)
     ActivityKind.REMINDER_SENT -> stringResource(R.string.activity_reminder_sent, item.actorName, item.title)

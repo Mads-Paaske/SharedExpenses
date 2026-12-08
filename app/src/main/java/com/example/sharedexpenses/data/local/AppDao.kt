@@ -93,6 +93,29 @@ interface ExpenseDao {
 
     @Query("UPDATE expenses SET syncStatus = :status WHERE id = :id")
     suspend fun setStatus(id: String, status: SyncStatus)
+
+    @Query("SELECT * FROM expenses WHERE id = :id")
+    suspend fun get(id: String): ExpenseEntity?
+
+    @Query("DELETE FROM expense_shares WHERE expenseId = :expenseId")
+    suspend fun deleteShares(expenseId: String)
+
+    @Query("DELETE FROM expenses WHERE id = :id")
+    suspend fun deleteExpense(id: String)
+
+    /** Edit: the old split is replaced, not merged. */
+    @Transaction
+    suspend fun replaceWithShares(expense: ExpenseEntity, shares: List<ExpenseShareEntity>) {
+        upsert(expense)
+        deleteShares(expense.id)
+        insertShares(shares)
+    }
+
+    @Transaction
+    suspend fun delete(id: String) {
+        deleteShares(id)
+        deleteExpense(id)
+    }
 }
 
 @Dao
