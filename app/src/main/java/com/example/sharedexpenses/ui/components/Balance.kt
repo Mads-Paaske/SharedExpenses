@@ -63,7 +63,8 @@ fun BalanceLine(text: String, state: BalanceState, modifier: Modifier = Modifier
     val color = MaterialTheme.balanceColors.textFor(state)
     // The icon follows the text size, so it grows with the user's font scale.
     val iconSize = with(LocalDensity.current) { style.fontSize.toDp() }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    // Top: when the text wraps (long names, large font) the icon stays next to the first line.
+    Row(modifier, verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         // Decorative: the words already say it, so TalkBack does not read the icon.
         Icon(balanceIcon(state), contentDescription = null, tint = color, modifier = Modifier.size(iconSize * 1.2f))
         Text(text, style = style, color = color)

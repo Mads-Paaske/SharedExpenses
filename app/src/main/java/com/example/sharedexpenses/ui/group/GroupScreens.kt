@@ -193,7 +193,8 @@ fun BalancesScreen(
         }
         SectionLabel(stringResource(R.string.suggested_settlements))
         if (group.settlements.isEmpty()) Text(stringResource(R.string.everyone_settled))
-        group.settlements.forEach { s ->
+        // Settlements that involve me first (stable sort: otherwise the calculator's order is kept).
+        group.settlements.sortedByDescending { it.fromId == me || it.toId == me }.forEach { s ->
             SettlementCard(
                 settlement = s,
                 me = me,

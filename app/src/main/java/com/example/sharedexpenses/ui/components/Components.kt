@@ -121,7 +121,8 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
-        border = BorderStroke(Spacing.hairline, MaterialTheme.colorScheme.outline),
+        // Light border as in the lo-fi; the text label already identifies the button.
+        border = BorderStroke(Spacing.hairline, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth().heightIn(min = Spacing.minTouch),
     ) { Text(text, textAlign = TextAlign.Center) }
 }
