@@ -35,7 +35,7 @@ class FirestoreRemoteApi(
 ) : RemoteApi {
 
     override suspend fun send(request: OutboxEntity) {
-        // Also covers the demo switch "simulate network failure" (lo-fi 19, 23, 24).
+        // Fail fast when offline: the worker has no network constraint, so this is how a request becomes FAILED.
         if (!network.isOnline()) throw IOException("Network unavailable")
 
         val write: Task<Void>? = when (request.type) {

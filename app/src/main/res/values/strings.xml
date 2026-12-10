@@ -140,7 +140,6 @@
     <string name="expense_pending">Expense pending</string>
     <string name="saving_expense">Saving expense…</string>
     <string name="pending_keep_using">Pending · You can keep using the app.</string>
-    <string name="demo_simulate_failure">Demo: simulate network failure</string>
     <string name="continue_to_group">Continue to group</string>
     <string name="offline_retry_queued">Offline / retry queued</string>
     <string name="background_retry">Background retry</string>
@@ -149,7 +148,6 @@
     <string name="could_not_sync">Expense could not sync</string>
     <string name="could_not_sync_body">Saved on this device. Automatic retry queued. Excluded from shared balances until synced.</string>
     <string name="queued_until_online">Saved on this device. It will be sent automatically when you are back online.</string>
-    <string name="demo_connection_restored">Demo: connection restored</string>
     <string name="reconnecting_body">Retrying %1$s in the background. No action needed - you can keep browsing.</string>
     <string name="browse_saved_history">Browse saved history</string>
     <string name="expense_saved">Expense saved</string>

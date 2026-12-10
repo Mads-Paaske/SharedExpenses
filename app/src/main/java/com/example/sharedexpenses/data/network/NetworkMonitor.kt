@@ -12,39 +12,31 @@ import kotlinx.coroutines.flow.asStateFlow
 interface NetworkMonitor {
     /** true = requests can reach the server. */
     val online: StateFlow<Boolean>
-    /** Demo switch from the lo-fi ("Demo: simulate network failure"). */
-    val simulatedOffline: StateFlow<Boolean>
-    fun setSimulatedOffline(offline: Boolean)
     fun isOnline(): Boolean = online.value
 }
 
-/** Real connectivity (ConnectivityManager) combined with the demo switch. */
+/**
+ * Real connectivity, from the system's default network.
+ *
+ * registerDefaultNetworkCallback follows the one network the app actually uses. When the default network
+ * switches (Wi-Fi -> cellular), Android calls onAvailable(new network) and does *not* call onLost for the old one:
+ * onLost is only called for the network last given to onAvailable, and only when no other network can take over.
+ * So onLost can't arrive after the switch and leave [online] stuck at false.
+ */
 class AndroidNetworkMonitor(context: Context) : NetworkMonitor {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
-    private var deviceOnline = connectivity.activeNetwork
-        ?.let { connectivity.getNetworkCapabilities(it) }
-        ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
 
-    private val _simulatedOffline = MutableStateFlow(false)
-    override val simulatedOffline: StateFlow<Boolean> = _simulatedOffline.asStateFlow()
-
-    private val _online = MutableStateFlow(deviceOnline)
+    private val _online = MutableStateFlow(
+        connectivity.activeNetwork
+            ?.let { connectivity.getNetworkCapabilities(it) }
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    )
     override val online: StateFlow<Boolean> = _online.asStateFlow()
 
     init {
         connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = update(true)
-            override fun onLost(network: Network) = update(false)
+            override fun onAvailable(network: Network) { _online.value = true }
+            override fun onLost(network: Network) { _online.value = false }
         })
-    }
-
-    private fun update(device: Boolean) {
-        deviceOnline = device
-        _online.value = deviceOnline && !_simulatedOffline.value
-    }
-
-    override fun setSimulatedOffline(offline: Boolean) {
-        _simulatedOffline.value = offline
-        update(deviceOnline)
     }
 }

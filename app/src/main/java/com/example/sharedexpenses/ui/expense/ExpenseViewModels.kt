@@ -150,7 +150,6 @@ class ExpenseViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val online: StateFlow<Boolean> = syncRepository.online
-    val simulatedOffline: StateFlow<Boolean> = syncRepository.simulatedOffline
 
     /** True once this expense has failed at least once - so "Back online" text can be shown (lo-fi 25). */
     val hadFailure: StateFlow<Boolean> = syncRepository.requests
@@ -166,7 +165,4 @@ class ExpenseViewModel(
             onDeleted()
         }
     }
-
-    fun simulateNetworkFailure() = syncRepository.simulateNetworkFailure()
-    fun restoreConnection() = syncRepository.restoreConnection()
 }

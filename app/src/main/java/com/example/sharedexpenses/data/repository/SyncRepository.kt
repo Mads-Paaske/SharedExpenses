@@ -16,7 +16,6 @@ class SyncRepository(
 ) {
     val requests: Flow<List<OutboxEntity>> = outboxDao.observeAll()
     val online: StateFlow<Boolean> = network.online
-    val simulatedOffline: StateFlow<Boolean> = network.simulatedOffline
 
     fun observeRequest(id: Long): Flow<OutboxEntity?> = outboxDao.observe(id)
 
@@ -29,14 +28,6 @@ class SyncRepository(
         )
         scheduler.syncNow()
         return id
-    }
-
-    /** Demo controls from the lo-fi (screens 19, 23, 24). */
-    fun simulateNetworkFailure() = network.setSimulatedOffline(true)
-
-    fun restoreConnection() {
-        network.setSimulatedOffline(false)
-        scheduler.syncNow()
     }
 
     fun retryNow() = scheduler.syncNow()

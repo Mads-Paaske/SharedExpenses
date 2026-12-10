@@ -13,9 +13,9 @@ import com.example.sharedexpenses.data.local.SyncStatus
 import com.example.sharedexpenses.data.network.NetworkMonitor
 import com.example.sharedexpenses.data.sync.SyncEngine
 import com.example.sharedexpenses.data.sync.SyncListener
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -34,13 +34,14 @@ class SyncEngineReliabilityTest {
     private val outbox = FakeOutboxDao()
     private val expenses = FakeExpenseDao()
     private val activity = FakeActivityDao()
+    private val api = FakeRemoteApi(network, latencyMs = 0)
     private val notified = mutableListOf<OutboxEntity>()
     private lateinit var engine: SyncEngine
 
     @Before
     fun setUp() {
         engine = SyncEngine(
-            outbox, expenses, activity, FakeRemoteApi(network, latencyMs = 0),
+            outbox, expenses, activity, api,
             object : SyncListener {
                 override suspend fun onRequestSynced(request: OutboxEntity) {}
                 override suspend fun onPreviouslyFailedRequestSynced(request: OutboxEntity) { notified += request }
@@ -60,7 +61,7 @@ class SyncEngineReliabilityTest {
 
     @Test
     fun offline_requestFails_isKeptAndMarkedFailed() = runTest {
-        network.setSimulatedOffline(true)
+        network.online.value = false
 
         val done = engine.syncPending()
 
@@ -73,12 +74,12 @@ class SyncEngineReliabilityTest {
 
     @Test
     fun failedRequest_succeedsOnRetry_andUserIsNotified() = runTest {
-        network.setSimulatedOffline(true)
+        network.online.value = false
         engine.syncPending()
         engine.syncPending() // still offline: second failed attempt
         assertEquals(2, outbox.items.single().attempts)
 
-        network.setSimulatedOffline(false)
+        network.online.value = true
         val done = engine.syncPending()
 
         assertTrue(done)
@@ -97,12 +98,12 @@ class SyncEngineReliabilityTest {
         outbox.items += OutboxEntity(id = 2, type = RequestType.UPDATE_EXPENSE, refId = "e1", label = "Groceries", amountOre = 200_00, createdAt = 0)
         outbox.items += OutboxEntity(id = 3, type = RequestType.RECORD_PAYMENT, refId = "p1", label = "Sam → Alex", amountOre = 50_00, createdAt = 0)
 
-        network.setSimulatedOffline(true)
+        network.online.value = false
         engine.syncPending()
         assertEquals(SyncStatus.FAILED, expenses.statuses["e1"])
         assertEquals(SyncStatus.FAILED, expenses.statuses["p1"])
 
-        network.setSimulatedOffline(false)
+        network.online.value = true
         assertTrue(engine.syncPending())
         assertEquals(SyncStatus.SYNCED, expenses.statuses["e1"])
         assertEquals(SyncStatus.SYNCED, expenses.statuses["p1"])
@@ -116,23 +117,82 @@ class SyncEngineReliabilityTest {
         expenses.statuses["e2"] = SyncStatus.SYNCED
         outbox.items += OutboxEntity(id = 4, type = RequestType.DELETE_EXPENSE, refId = "e1", label = "Dinner", amountOre = 300_00, createdAt = 0)
 
-        network.setSimulatedOffline(true)
+        network.online.value = false
         assertFalse(engine.syncPending())
         assertEquals(SyncStatus.FAILED, outbox.items.single().status)
 
-        network.setSimulatedOffline(false)
+        network.online.value = true
         assertTrue(engine.syncPending())
         assertEquals(SyncStatus.SYNCED, outbox.items.single().status)
         assertEquals(mapOf("e2" to SyncStatus.SYNCED), expenses.statuses)
     }
 
+    // ---- real network outage (the worker has no network constraint, so it runs while offline) ----
+
+    @Test
+    fun networkOff_requestFailsFast_attemptsIsOne() = runTest {
+        network.online.value = false
+
+        assertFalse("worker must return Result.retry()", engine.syncPending())
+
+        val request = outbox.items.single()
+        assertEquals(SyncStatus.FAILED, request.status)
+        assertEquals(1, request.attempts)
+        assertEquals(SyncStatus.FAILED, expenses.statuses["e1"])
+        assertTrue(notified.isEmpty())
+    }
+
+    @Test
+    fun networkOffThenOn_nextSyncMarksSynced_andNotifiesExactlyOnce() = runTest {
+        network.online.value = false
+        engine.syncPending()
+
+        network.online.value = true
+        assertTrue(engine.syncPending())
+        assertTrue("nothing left to send", engine.syncPending())
+
+        assertEquals(SyncStatus.SYNCED, outbox.items.single().status)
+        assertEquals(SyncStatus.SYNCED, expenses.statuses["e1"])
+        assertEquals(1, notified.size)
+        assertEquals("Groceries", notified.single().label)
+    }
+
+    @Test
+    fun unexpectedException_marksFailed_andNextRequestIsStillSent() = runTest {
+        expenses.statuses["e2"] = SyncStatus.PENDING
+        outbox.items += OutboxEntity(id = 2, type = RequestType.ADD_EXPENSE, refId = "e2", label = "Taxi", amountOre = 80_00, createdAt = 0)
+        api.errors[1] = IllegalStateException("bug in send()")
+
+        assertFalse(engine.syncPending())
+
+        val failed = outbox.items.single { it.id == 1L }
+        assertEquals(SyncStatus.FAILED, failed.status)
+        assertEquals(1, failed.attempts)
+        assertEquals(SyncStatus.FAILED, expenses.statuses["e1"])
+        assertEquals(SyncStatus.SYNCED, outbox.items.single { it.id == 2L }.status)
+        assertEquals(SyncStatus.SYNCED, expenses.statuses["e2"])
+        assertEquals(setOf(2L), api.received)
+    }
+
+    @Test
+    fun cancellation_isRethrown_andRequestIsNotMarkedFailed() = runTest {
+        api.errors[1] = CancellationException("WorkManager stopped the job")
+
+        val thrown = try { engine.syncPending(); null } catch (e: CancellationException) { e }
+
+        assertEquals("WorkManager stopped the job", thrown?.message)
+
+        val request = outbox.items.single()
+        assertEquals(SyncStatus.PENDING, request.status)
+        assertEquals(0, request.attempts)
+        assertEquals(SyncStatus.PENDING, expenses.statuses["e1"])
+    }
+
     // ---- fakes ----
 
+    /** The real device state: tests switch [online] like airplane mode on / off. */
     private class FakeNetwork : NetworkMonitor {
-        override val simulatedOffline = MutableStateFlow(false)
-        override val online: StateFlow<Boolean> get() = MutableStateFlow(!simulatedOffline.value)
-        override fun setSimulatedOffline(offline: Boolean) { simulatedOffline.value = offline }
-        override fun isOnline() = !simulatedOffline.value
+        override val online = MutableStateFlow(true)
     }
 
     private class FakeOutboxDao : OutboxDao {

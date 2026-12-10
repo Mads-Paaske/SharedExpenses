@@ -9,7 +9,7 @@ import com.example.sharedexpenses.data.local.OutboxEntity
 import com.example.sharedexpenses.data.local.SyncStatus
 import com.example.sharedexpenses.data.local.updatesExpenseStatus
 import com.example.sharedexpenses.data.remote.RemoteApi
-import java.io.IOException
+import kotlinx.coroutines.CancellationException
 
 interface SyncListener {
     /** Every request the server accepted - used for group activity notifications (F12, F13). */
@@ -38,7 +38,14 @@ class SyncEngine(
             try {
                 api.send(request)
                 onSuccess(request)
-            } catch (e: IOException) {
+            } catch (e: CancellationException) {
+                // WorkManager stopped the job: leave the request as it is, it is sent next time.
+                throw e
+            } catch (e: Exception) {
+                // IOException = offline / no answer. Anything else is unexpected, but must not leave the
+                // request PENDING forever or stop the rest of the outbox from being sent.
+                // println, not android.util.Log: this class has no Android dependencies (unit tests). Shows in Logcat.
+                println("SyncEngine: ${request.type} \"${request.label}\" failed: ${e.javaClass.simpleName}: ${e.message}")
                 allSent = false
                 outboxDao.update(request.copy(status = SyncStatus.FAILED, attempts = request.attempts + 1))
                 if (request.type.updatesExpenseStatus) expenseDao.setStatus(request.refId, SyncStatus.FAILED)

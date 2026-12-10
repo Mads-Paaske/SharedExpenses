@@ -2,10 +2,8 @@ package com.example.sharedexpenses.data.sync
 
 import android.content.Context
 import androidx.work.BackoffPolicy
-import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -27,10 +25,16 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 class SyncScheduler(context: Context) {
     private val workManager = WorkManager.getInstance(context)
 
-    /** Start sending now. REPLACE restarts a worker that is waiting in backoff, so new requests go out right away. */
+    /**
+     * Start sending now. REPLACE restarts a worker that is waiting in backoff, so new requests go out right away.
+     *
+     * No network constraint on purpose: the worker must also run while offline, so the request fails fast
+     * (FirestoreRemoteApi throws IOException), is marked FAILED and gets attempts > 0. Only then can the UI show
+     * a real FAILED state and NF05 "previously failed request synced" appear when it finally goes through.
+     * AppContainer calls syncNow() again when the network comes back, so we don't wait for the backoff.
+     */
     fun syncNow() {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
             .build()
         workManager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
