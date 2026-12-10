@@ -35,10 +35,17 @@ Compose screens  ->  ViewModels (StateFlow)  ->  Repositories  ->  Room (single 
 - `data/repository` – every write goes to Room first (UI never waits for network, NF02) and is queued in the
   `outbox` table via `SyncRepository.enqueue(...)`.
 - `data/sync/SyncEngine` – sends the outbox; marks rows SYNCED / FAILED. Pure Kotlin → unit-testable.
-- `data/sync/SyncWorker` – WorkManager job, `NetworkType.CONNECTED`, exponential backoff, `Result.retry()` (NF01).
+- `data/sync/SyncWorker` – WorkManager job, exponential backoff (10 s), `ExistingWorkPolicy.REPLACE`, `Result.retry()` (NF01).
+  **No network constraint, on purpose.** With `NetworkType.CONNECTED` the worker never ran offline, so nothing could
+  mark a request FAILED: the UI only ever showed PENDING, `attempts` stayed 0 and NF05 could never fire for a real
+  outage. Now the worker also runs offline, `FirestoreRemoteApi` fails fast, and the request becomes FAILED
+  (`attempts` > 0). Cost: a few cheap wasted runs while offline (capped by the backoff). `AppContainer` calls
+  `syncNow()` as soon as `NetworkMonitor.online` turns true, so we don't wait out the backoff when the network returns.
+- `SyncEngine` treats any exception from `send()` as FAILED (and prints type, label and message to Logcat with
+  `println`), but rethrows `CancellationException` so WorkManager can still stop the job.
 - `data/sync/Notifier` – system notifications; NF05 "previously failed request succeeded" is always shown.
 - `data/remote/FirestoreRemoteApi` – sends outbox requests to Cloud Firestore. Fails (IOException → retry) when
-  offline, when Firestore doesn't answer within 15 s, or when the demo "simulate network failure" switch is on.
+  offline or when Firestore doesn't answer within 15 s.
 - `data/remote/FirestoreSync` + `RemoteMerger` – listen to Firestore while logged in and copy other members'
   changes into Room. A local change still in the outbox always wins over the server copy (`RemoteMergerTest`).
 - Firestore layout: `users/{uid}`, `groups/{groupId}` (with `memberIds`), `groups/{groupId}/expenses/{id}`.

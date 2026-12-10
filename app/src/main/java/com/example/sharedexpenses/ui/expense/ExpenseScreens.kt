@@ -264,7 +264,6 @@ fun ExpenseStatusScreen(
     expenseViewModel: ExpenseViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val expense by expenseViewModel.expense.collectAsStateWithLifecycle()
-    val simulatedOffline by expenseViewModel.simulatedOffline.collectAsStateWithLifecycle()
     val online by expenseViewModel.online.collectAsStateWithLifecycle()
     val hadFailure by expenseViewModel.hadFailure.collectAsStateWithLifecycle()
     val item = expense ?: return
@@ -275,7 +274,7 @@ fun ExpenseStatusScreen(
             title = if (online) stringResource(R.string.expense_pending) else stringResource(R.string.offline_retry_queued),
             bottomButton = { PrimaryButton(stringResource(R.string.continue_to_group), { onContinue(item.groupId) }) },
         ) {
-            // Really offline: WorkManager waits for a connection before it tries (NetworkType.CONNECTED).
+            // Offline: the first attempt fails fast and the screen moves on to FAILED.
             if (!online) {
                 InfoCard(title = stringResource(R.string.offline_showing_saved)) {
                     Text(stringResource(R.string.offline_saved_body))
@@ -286,7 +285,6 @@ fun ExpenseStatusScreen(
                 Text(stringResource(R.string.title_amount, item.title, amount))
                 Text(stringResource(R.string.pending_keep_using))
             }
-            SecondaryButton(stringResource(R.string.demo_simulate_failure), expenseViewModel::simulateNetworkFailure, enabled = !simulatedOffline)
         }
 
         SyncStatus.FAILED -> AppScreen(
@@ -302,11 +300,7 @@ fun ExpenseStatusScreen(
                 Text(stringResource(R.string.title_amount, item.title, amount))
                 Text(stringResource(R.string.could_not_sync_body))
             }
-            if (simulatedOffline) {
-                SecondaryButton(stringResource(R.string.demo_connection_restored), expenseViewModel::restoreConnection)
-            } else {
-                Text(stringResource(R.string.reconnecting_body, item.title))
-            }
+            Text(stringResource(R.string.reconnecting_body, item.title))
         }
 
         SyncStatus.SYNCED -> AppScreen(
